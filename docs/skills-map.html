@@ -210,6 +210,7 @@ th{background:var(--code);font-size:13px}
       <li>A: <code>topics/YYYY-MM-DD-am|pm.md</code> 순위표·후보 상세(T01…)</li>
       <li>A: <code>03_Blog/topics</code> 시트 (지난 시트는 <code>지난 시트</code> 폴더로)</li>
       <li>B·C: <code>briefs/&lt;slug&gt;.md</code> 주제 카드</li>
+      <li>B: <code>03_Blog/briefs/날짜/아침|저녁</code> 카드 보기용 Google 문서 (<code>export_doc.py --kind brief</code>, 카드 머리 <code>brief_doc:</code>, D111 — 직접 카드는 안 올림)</li>
     </ul></div>
   </div>
   <dl>
@@ -219,7 +220,7 @@ th{background:var(--code);font-size:13px}
     <dt>스크립트</dt><dd><ul>
       <li><code>list_posts.py</code> 사이트맵에서 기존 글 제목·메타 → <code>existing_posts.json</code>·<code>.titles.txt</code>·<code>.stale.txt</code></li>
       <li><code>suggest.py</code> 키워드 자동완성 (축별 질문형 꼬리말, D43)</li>
-      <li><code>check_topics.py</code> 점수 1~5·총점 재계산·순위표 구성·URL 점검 + 키워드(D80: 상위 구성 검색어·속보 사건어·이길 여지 문턱 / D87: 메인이 근거에 그대로·서브 일본어 질문형·사건어 경고·수요 상한) + 속보 ○ 2개·보안은 「급한 보안」만(D86) + 속보는 사람 실습 없음(D79)</li>
+      <li><code>check_topics.py</code> 점수 1~5·총점 재계산·순위표 구성·URL 점검 + 키워드(D80: 상위 구성 검색어·속보 사건어·이길 여지 문턱 / D87: 메인이 근거에 그대로·서브 일본어 질문형·사건어 경고·수요 상한) + 속보 ○ 2개·보안은 「급한 보안」만(D86) + 속보는 사람 실습 없음(D79) + 발표 직후 속보(D109: 근거 「발표 직후」면 서브 「사건어 + 꼬리」·수요는 <code>반응:</code>·「검색 생략」 허용)</li>
       <li><code>export_sheet.py</code> 순위표 → 시트용 xlsx</li>
       <li><code>deadline.py</code> 속보 마감 = 공표 + 72시간, 업무 시간(평일 9~18시) 밖이면 다음 업무일 12:00 · 남은 업무 시간 (D88 — blog-research도 씀). 시각 없는 날짜는 받지 않는다 — 확인된 가장 늦은 시각으로 (D94)</li>
     </ul></dd>
@@ -229,6 +230,7 @@ th{background:var(--code);font-size:13px}
     <li>점수 가중치(전환25·자료부족20·수요35·경험10·수명10, D72) → <code>rules/blog-topic.md</code> 점수표 + <code>check_topics.py</code> <code>WEIGHTS</code></li>
     <li>키워드 고르기(D80, D87): 메인은 근거에 그대로 있는 말·이길 여지 문턱·속보 메인은 <code>사건어</code>로 시작(사건어의 뜻)·서브는 일본어 질문형(깊이 3·속보 2)·수요는 질문형 수로 한 칸씩 → <code>rules/blog-topic.md</code> 「검색어 찾기」·점수표 + <code>check_topics.py</code> <code>Q_TAILS</code>(질문형 목록)·<code>GENERIC_NAMES</code>·<code>demand_cap</code>·<code>gate_fail</code></li>
     <li>속보 마감·추천 시간(D88): 업무 시간·필요 시간 3시간 → <code>deadline.py</code> <code>WORK_START</code>·<code>WORK_END</code>·<code>NEED_HOURS</code>·<code>JP_HOLIDAYS</code>(build_publish.py와 같이) / 사건어는 원문에서·「(메인에 없음)」, 수요 5 반복 근거(D90) → <code>check_topics.py</code> <code>demand_cap</code>·<code>NOT_IN_MAIN</code> / AI 글 주 CTA 임시(D89) → <code>rules/common.md</code> 1장</li>
+    <li>발표 직후 속보(D109): 일본어 검색이 없어도 빼지 않음 — 키워드 꼴·반응 문턱(보도 3곳·HN 300·はてブ 100 → 수요 3)·상위 5개만 검색 → <code>rules/blog-topic.md</code> 「검색어 찾기」 + <code>check_topics.py</code> <code>FRESH</code>·<code>reaction_cap</code> (깊이 글은 그대로)</li>
     <li>속보 자리(D86): 한 순위·급한 보안만 1편 → <code>rules/blog-topic.md</code> 「속보 / 일반 판정」 + <code>check_topics.py</code> <code>TABLES</code>·<code>급한 보안</code> / 검색수 도구(ラッコ)는 키를 받은 뒤</li>
     <li>회사 경험 점수 → <code>experience.json</code> / 추천 수·요일 규칙 → <code>rules/blog-topic.md</code> 「회차 운영」</li>
     <li>시트 칸 → <code>rules/blog-topic.md</code> 「시트」 + <code>export_sheet.py</code> / 카드 형식 → SKILL.md 9장 (뒤 스킬이 모두 읽음)</li>
@@ -260,7 +262,8 @@ th{background:var(--code);font-size:13px}
       <li>노트 핵심 사실표 칸은 <code>사실(한국어 뜻)</code>, 새 절 「일본어 화면 이름」「용어 맞추기」, 원문 정리에 「풀이 재료」 — 옛 노트는 경고만 (D108)</li>
       <li><code>fetch_page.py</code> 페이지를 본문 텍스트 + 링크 목록으로 저장 (원문 문장의 증거, 다른 스킬도 씀). PDF는 pdftotext, 없으면 <code>pypdf</code> (<code>pip3 install pypdf</code>)</li>
       <li><code>body_chars.py</code> 경쟁 글 본문 글자 수·중앙값 (D47)</li>
-      <li><code>check_research.py</code> 원문 문장이 저장한 페이지에 실제로 있는지·등급·날짜·URL 점검, 「원문 정리」·「이미지 후보」 절 경고 (D103·D104)</li>
+      <li><code>export_doc.py --kind research</code>(blog-collect) 노트 보기용 사본 — 원문 문장 칸을 빼고 카드와 같은 드라이브 폴더에, 카드 머리 <code>research_doc:</code> (D111)</li>
+      <li><code>check_research.py</code> 원문 문장이 저장한 페이지에 실제로 있는지·등급·날짜·URL 점검, 「원문 정리」·「이미지 후보」 절 경고 (D103·D104) + 같은 주제 소스 섞기(D110, 가설): 출처 일반 4·속보 3개 이상·「소스 섞기」 표(각도 × S번호, 소스 2개 섞인 각도 1개 이상)·소스마다 원문 정리·경쟁 글의 「모두가 말하는 기본」</li>
       <li>페이지 사본 <code>research/sources/&lt;slug&gt;/</code> (로컬, git 제외 — D104)</li>
       <li><code>export_trial.py</code> 사람 실습 문서 md 만들기 / <code>drive_folders.json</code> trials 폴더 ID</li>
     </ul></dd>
@@ -294,7 +297,7 @@ th{background:var(--code);font-size:13px}
     <dt>카드 상태</dt><dd><span class="tag t-status">설계 대기</span> → <span class="tag t-status">초안 대기</span> (사람 실습 결과 전이어도 — 「◆ 실습 대기」 행은 자리 표시, D79)</dd>
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음. 실습 결과가 오면 「使ってみた」 행만 채운다(상태는 그대로). D80 이전 카드는 키워드를 새 기준으로 갱신 — 메인 키워드도 묻지 않고 바꾼다</dd>
     <dt>스크립트</dt><dd><ul>
-      <li><code>check_outline.py</code> 메타 설명 모양(두 문장·80자·읽점·문서 이름·「とは」 정의·사건 검색어)을 natural-ja <code>meta_shape</code>로 경고, 직답 메모 끝에 「흐름:」 (D108)</li>
+      <li><code>check_outline.py</code> 메타 설명 모양(두 문장·80자·읽점·문서 이름·「とは」 정의·사건 검색어)을 natural-ja <code>meta_shape</code>로 경고, 직답 메모 끝에 「흐름:」 (D108), 본문 H2 절반 이상이 한 소스의 사실만 쓰면 경고 (D110)</li>
       <li><code>serp_view.py</code> 검색 화면 관찰 — AI 개요 유무·답 형식·인용 출처(추정)·関連する質問·상위 10개 → <code>$SP/serp/serp.json</code> (AI 개요 문장은 사실 근거 아님, D95)</li>
       <li><code>check_outline.py</code> 제목 28~35자·메타 80~120자·slug·H2 4~8개·직답 40~80자·검색 화면·그림 자리(속보 2·일반 4, 편집부 그림은 S번호) 등 (<code>--verify-links</code> 역링크 위치 확인)</li>
       <li>빌려 씀: blog-topic <code>suggest.py</code>, blog-research <code>fetch_page.py</code></li>
@@ -329,7 +332,7 @@ th{background:var(--code);font-size:13px}
     <dt>카드 상태</dt><dd><span class="tag t-status">초안 대기</span> → <span class="tag t-status">대조 대기</span></dd>
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음</dd>
     <dt>스크립트</dt><dd><ul>
-      <li><code>check_draft.py</code> D108 경고: 리드 목차 문장, 3行まとめ 2~3줄·정의, こんな方に·わかること 줄 끝, 案内 한 문장·「章」, 직답↔순서 목록 되풀이 — 쓰기 전 natural-ja guide·examples (D107)</li>
+      <li><code>check_draft.py</code> D108 경고: 리드 목차 문장, 3行まとめ 2~3줄·정의, こんな方に·わかること 줄 끝, 案内 한 문장·「章」, 직답↔순서 목록 되풀이 — 쓰기 전 natural-ja guide·examples (D107), 섹션 まとめ·FAQ 답이 본문과 거의 같은 말 (D110)</li>
       <li><code>check_draft.py</code> 설계안과 H2·제목 일치, 직답 길이, S번호가 노트에 있는지, 실습·대표 의견 지어내기(철칙 1), 금지 표현, 표기 (<code>--write-sources</code>). 사람 실습 결과 전이면 <code>:::trial 実習待ち</code> 자리 표시 상자 1개 필수 (D79). 그림 표시가 설계안 그림 자리의 섹션·사실 옆에 있는지(D97), 구조 되풀이 경고 — 문장 시작·섹션 첫 이음말·목록/문단 길이·글 자체를 말하는 문장 (D97, 경고만)</li>
       <li><code>glossary_sync.py</code> 사이트 <code>/ja/glossary</code> → <code>glossary_site.json</code></li>
     </ul></dd>

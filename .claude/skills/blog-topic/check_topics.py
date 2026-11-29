@@ -16,6 +16,9 @@
     ○ 속보는 made_at부터 마감까지 남은 업무 시간이 3시간 이상
 11. 사건어 (D90): 「사건어 근거」에 원문 제목 / 사건어가 자동완성에 없어 메인에 못 넣으면 「사건어: … (메인에 없음)」 — 이때는
     「메인이 사건어로 시작」 검사를 건너뛰고, 가제목에 사건어가 있는지 본다 / 수요 5 반복 근거에 질문 입구·note·Q&A
+12. 발표 직후 속보 (D109): 키워드 근거에 「발표 직후」면 자동완성이 아직 없는 새 소식 — 서브는 「사건어 + 질문 꼬리」(추정),
+    수요 상한은 질문형 수가 아니라 상세 「반응:」(보도 3곳+·HN 300점+·はてブ 100+ → 3 / 숫자 있음 → 2 / 없음 → 1),
+    「상위 구성: 검색 생략(발표 직후)」 허용, 메인 키워드 영어 경고 생략. 깊이 글은 그대로 (추정 금지·질문형 3)
 9. 속보 표의 보안 축 후보는 「급한 보안: 예 — 근거」 필수 (D86 — 급하지 않은 보안은 순위표에 넣지 않는다)
 5. URL이 모두 후보 파일·검색 결과 URL 목록·기존 글 목록에 있는지 (짐작한 URL 방지)
 
@@ -82,6 +85,22 @@ def demand_cap(q, basis):
     if q >= 3:
         return 5 if repeat else 4
     return {2: 3, 1: 2}.get(q, 1)
+
+
+FRESH = "발표 직후"   # D109: 자동완성이 아직 없는 새 소식의 키워드 근거 표시
+
+
+def reaction_cap(reaction):
+    """발표 직후 속보의 수요 상한 (D109) — candidates 「반응」 칸의 숫자만: 보도 3곳+·HN 300점+·はてブ 100+ → 3 /
+    보도 2곳 또는 HN·はてブ 숫자 있음 → 2 / 없음 → 1. 반복 확인된 수요(5)는 자동완성이 생긴 뒤에만"""
+    press = max([int(n) for n in re.findall(r"보도\s*(\d+)\s*곳", reaction)], default=0)
+    hn = max([int(n) for n in re.findall(r"HN\s*(\d+)\s*점", reaction)], default=0)
+    hb = max([int(n) for n in re.findall(r"はてブ\s*(\d+)", reaction)], default=0)
+    if press >= 3 or hn >= 300 or hb >= 100:
+        return 3
+    if press >= 2 or hn or hb:
+        return 2
+    return 1
 
 
 _spec = importlib.util.spec_from_file_location("deadline", Path(__file__).resolve().parent / "deadline.py")
@@ -155,7 +174,11 @@ def main():
             errs.append(f"{tid}: 글 종류 값 '{f['글 종류']}'")
         # 상위 결과 구성 (이길 여지 판단, D43). 새 후보는 필수, 이월 후보(예전 형식)는 경고만
         comp = f.get("상위 구성", "").strip()
-        if not comp:
+        fresh = f.get("경로") == "속보" and FRESH in f.get("키워드 근거", "")
+        skipped = fresh and "검색 생략" in comp   # D109: 발표 직후 속보는 상위 5개만 검색
+        if skipped:
+            pass
+        elif not comp:
             (warns if tid in carried else errs).append(
                 f"{tid}: 상위 구성 없음 — 「상위 구성: 대형 n / 전문 n / 작은 사이트 n (작은: 도메인…)」")
         elif not re.search(r"대형\s*\d+\s*/\s*전문\s*\d+\s*/\s*작은 사이트\s*\d+", comp):
@@ -165,7 +188,9 @@ def main():
         # D80: 상위 구성은 메인 키워드로 센다
         cq = f.get("상위 구성 검색어", "").strip()
         new = tid not in carried
-        if not cq:
+        if skipped:
+            pass
+        elif not cq:
             (errs if new else warns).append(f"{tid}: 상위 구성 검색어 없음 — 메인 키워드로 검색해서 센다 (D80)")
         elif kw_norm(cq) != kw_norm(f.get("메인 키워드", "")):
             errs.append(f"{tid}: 상위 구성 검색어 「{cq}」 ≠ 메인 키워드 — 메인 키워드로 다시 센다 (D80)")
@@ -199,6 +224,11 @@ def main():
         # 깊이 글은 실제 검색 근거가 있는 키워드만 (D72): 「추정」 금지
         if f.get("경로") == "일반" and "추정" in f.get("키워드 근거", ""):
             errs.append(f"{tid}: 깊이 글 키워드 근거에 「추정」 — 자동완성·知恵袋·트렌드에서 확인한 키워드만 (D72)")
+        if fresh:
+            if "원문 제목" not in f.get("키워드 근거", ""):
+                errs.append(f"{tid}: 발표 직후 속보는 키워드 근거에 「원문 제목 「…」」 — 사건어는 원문에서 (D109)")
+            if not f.get("반응", "").strip():
+                errs.append(f"{tid}: 발표 직후 속보는 「반응:」 필요 — candidates 「반응」 칸 그대로 (수요 근거, D109)")
         subs = [s for s in re.split(r"\s+/\s+", f.get("서브 키워드", "")) if s.strip()]
         if not 3 <= len(subs) <= 5:
             errs.append(f"{tid}: 서브 키워드 {len(subs)}개 (3~5개)")
@@ -219,7 +249,7 @@ def main():
                 errs.append(f"{tid}: 메인 키워드 「{mk}」가 키워드 근거에 없음 — 자동완성·知恵袋에서 확인한 말만 메인으로 (D87)")
             elif "원문 제목" not in basis_kw:
                 warns.append(f"{tid}: 메인 키워드 「{mk}」가 키워드 근거에 없음 — 새 이름이라 자동완성이 없으면 근거에 「원문 제목」 (D87)")
-        if mk and not JA.search(mk):
+        if mk and not JA.search(mk) and not fresh:
             warns.append(f"{tid}: 메인 키워드에 일본어가 없음 '{mk}'")
         tt = f.get("가제목", "")
         if tt and not JA.search(tt):
@@ -240,10 +270,15 @@ def main():
             if tot != int(sm.group(6)):
                 errs.append(f"{tid}: 총점 {sm.group(6)} ≠ 계산값 {tot}")
             # D87: 수요 = 질문형 서브 키워드 수로 한 칸씩 (0→1, 1→2, 2→3, 3+→4, 5 = 3+ + 知恵袋 반복 또는 트렌드)
-            cap = demand_cap(q, basis_kw + f.get("점수 근거", ""))
-            if s["수요"] > cap:
-                (errs if new else warns).append(
-                    f"{tid}: 수요 {s['수요']} > 질문형 {q}개의 상한 {cap} — 수요 점수표대로 (D87)")
+            if fresh:
+                cap = reaction_cap(f.get("반응", ""))
+                if s["수요"] > cap:
+                    errs.append(f"{tid}: 수요 {s['수요']} > 반응 「{f.get('반응', '')}」의 상한 {cap} — 발표 직후 속보는 반응으로 (D109)")
+            else:
+                cap = demand_cap(q, basis_kw + f.get("점수 근거", ""))
+                if s["수요"] > cap:
+                    (errs if new else warns).append(
+                        f"{tid}: 수요 {s['수요']} > 질문형 {q}개의 상한 {cap} — 수요 점수표대로 (D87)")
         dl = None
         if f.get("경로") == "속보":
             dm_ = re.search(r"\d{4}-\d{2}-\d{2}(?:[ T]\d{1,2}:\d{2})?", f.get("마감", ""))

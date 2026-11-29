@@ -10,6 +10,7 @@ outlines/<slug>.md 를 읽어 rules/common.md 1·4·6장, rules/blog-outline.md 
     「とは」 키워드면 「〇〇とは、」 정의 직답
  6. 쓸 사실 S번호가 조사 노트에 있는지 / 분량: 글 종류 범위·상위 글 중앙값 × 0.8~1.2(속보는 1500~max(3000, 중앙값×1.2), D69)·섹션 합계 + 고정 부품 ≤ 상한 90% (D47)
     3行まとめ·代表ヤン은 H2 칸이 아니라 상자
+ 6-2. 소스 섞기 (D110, 경고): 노트 소스가 3개 이상인데 본문 H2 절반 이상이 한 소스의 사실만 쓰면 경고
  7. 서브 키워드: 질문형 3개 이상 (속보: 사건 1~2 + 질문형 2 이상), 카드에 D43 키워드 절
  8. CTA: 주·보조가 카드와 같음, 버튼 문구·링크가 common.md 「CTA 버튼」 표와 같음, 속보는 글 끝만
  9. 내부 링크: 3~4개, 기둥 1개, 기존 글 URL, 「こちら」 금지, 다른 사건 이름 경고
@@ -342,6 +343,13 @@ def main():
         W("「公式ヘルプ」 — 출처는 발행처 + 문서 종류로 (「Anthropicのヘルプセンター」「Googleのブログ」) (D103)")
     used_s, total, with_kw = set(), 0, 0
     answers = []
+    # D110: 노트의 S번호 → 소스(URL). H2마다 쓸 사실이 한 소스에만 기대면 같은 말 되풀이·전재가 되기 쉽다
+    s_src = {}
+    for ln in note.splitlines():
+        cm = re.match(r"^\|\s*(S\d+)\s*\|(?:[^|]*\|){3}\s*(https?://[^\s|]+)", ln)
+        if cm:
+            s_src[cm.group(1)] = re.split(r"[?#]", cm.group(2))[0].rstrip("/")
+    single_src = []
     for r in toc:
         if len(r) < 8:
             E(f"목차 행 칸 수 부족 (8칸: #·라벨·H2·키워드·직답·쓸 사실·형식·분량): {r[:3]}")
@@ -384,10 +392,14 @@ def main():
             E(f"{no} 쓸 사실 {i}가 조사 노트에 없음")
         if r in body and not ids and not pending and "EXP" not in facts:
             E(f"{no} 쓸 사실이 없음 (S번호 또는 실습 기록)")
+        if r in body and len(ids) >= 2 and len({s_src[i] for i in ids if i in s_src}) == 1:
+            single_src.append(no)
         mm = re.search(r"\d+", length.replace(",", ""))
         total += int(mm.group()) if mm else 0
         if mm and ids and r in body and int(mm.group()) / len(ids) < 100:
             W(f"{no} 분량 {mm.group()}자에 사실 {len(ids)}개 — 사실당 100자 미만. 사실을 빼거나 옮긴다 (「무엇 + 그래서」 두 박자, D58)")
+    if len(set(s_src.values())) >= 3 and single_src and len(single_src) * 2 >= len(body):
+        W(f"쓸 사실이 한 소스에서만 온 H2 {len(single_src)}/{len(body)} ({', '.join(single_src)}) — 노트 「소스 섞기」에서 다른 소스의 각도를 더한다 (D110)")
     if body and with_kw * 2 < len(body):
         E(f"키워드가 든 본문 H2 {with_kw}/{len(body)} (규칙: 절반 이상)")
     rng = re.findall(r"\d+", f["length"].replace(",", ""))

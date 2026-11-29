@@ -14,6 +14,7 @@ drafts/<slug>.md 를 설계안·조사 노트·규칙과 맞춰 본다.
  9. 분량: 하한 이상·상한 90% 이하 (표시·Markdown 기호·SOURCES·초안 메모 제외), 부품 분량
 14. 글 뼈대 순서·필수 상자, 차별 포인트 필수, 문단 독립성, 대책 없는 경고 문단, 용어집에 없는 전문어 수 (D47)
 15. 그림 표시 <!-- 그림 N --> 가 설계안 「그림 자리」 N번째 행의 섹션·사실 옆에 있는지 (D96·D97)
+17. 섹션 まとめ·FAQ 답이 본문과 거의 같은 말이면 경고 (D110, 가설)
 16. 구조 되풀이 경고: 문장 시작·섹션 첫 이음말·목록 길이·문단 길이·글 자체를 말하는 문장 (D97, 경고만)
 17. 「**제목**：설명」 목록·읽점이 든 괄호 경고, 노트 사실에 나온 말은 전문어로 세지 않음 (D98)
 10. 상자 형식, 「ヒカリちゃんの案内」 첫 줄, 짧은 인용 2개까지, 원문(일본어) 25자 이상 같은 부분이 인용 밖에 있는지
@@ -739,6 +740,37 @@ def main():
                 E(f"{lst[0][0]+1+OFF}행 <!-- 그림 {k} -->: 설계안 「그림 자리」에 {k}번째 행이 없음")
     elif fig_marks:
         W("D96 이전 설계안인데 <!-- 그림 N --> 표시가 있음 — 설계안에 그림 자리가 없으면 표시를 뺀다")
+
+    # --- D110 (가설): 섹션 まとめ·FAQ 답이 본문과 거의 같은 말 (경고만) — 재료가 적으면 같은 사실을 되풀이한다.
+    # 그 자리는 할 일·다른 소스의 각도로. (리드 ↔ 3行まとめ의 겹침은 허용, D104·D108)
+    def _sec_sents(s0, e0):
+        out = []
+        for k in range(s0 + 1, e0):
+            l_ = lines[k]
+            if in_box[k] or not l_.strip() or l_.startswith(("#", "|", "<!--", ":::")):
+                continue
+            out += [x for x in sentences(plain(l_.replace("**", ""))) if x.strip()]
+        return out
+    rep_mat, body_all = [], []
+    for hh, s0, e0 in sec_ranges:
+        if any(n in hh for n in ("FAQ", "よくある質問", "SOURCES")):
+            continue
+        bs = _sec_sents(s0, e0)
+        body_all += bs
+        for b_ in boxes:
+            if b_["type"] == "matome" and s0 < b_["start"] < e0:
+                ms = [x for l_ in b_["lines"] for x in sentences(plain(l_)) if x.strip()]
+                if ms and bs and all(max(overlap(m_, b2) for b2 in bs) > 0.6 for m_ in ms):
+                    rep_mat.append(hh[:18])
+    if rep_mat:
+        W(f"섹션 まとめ가 본문과 거의 같은 말 {len(rep_mat)}곳 ({' / '.join(rep_mat)}) — まとめ는 할 일·판단 기준·다른 소스의 각도로 (D110)")
+    for hh, s0, e0 in sec_ranges:
+        if "FAQ" in hh or "よくある質問" in hh:
+            ans_s = [x for k in range(s0 + 1, e0) if lines[k].strip() and not lines[k].startswith(("#", "|", "<!--", ":::"))
+                     and not in_box[k] for x in sentences(plain(lines[k].replace("**", ""))) if x.strip()]
+            dup = [x for x in ans_s if body_all and max(overlap(x, b2) for b2 in body_all) > 0.7]
+            if ans_s and len(dup) * 2 > len(ans_s):
+                W(f"FAQ 답 {len(dup)}/{len(ans_s)}문장이 본문과 거의 같은 말 — FAQ는 본문에 없는 질문 각도·짧은 직답으로 (D110)")
 
     # --- 구조 되풀이 (D97 ②, 경고만): 말투를 고쳐도 남는 모양. 굵은 직답·상자·표·CTA·FAQ는 사이트 형식이라 뺀다
     faq_start = next((s0 for hh, s0, e0 in sec_ranges if "FAQ" in hh or "よくある質問" in hh), len(lines))

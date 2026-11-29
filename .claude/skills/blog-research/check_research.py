@@ -7,6 +7,9 @@
    → 원문을 지어내거나 잘못 옮기는 실수를 막는다 (사실 대조의 증거)
 4. 수치·날짜가 든 사실이 C등급이면 오류 (수치·날짜·인용은 A·B만). A등급이 없으면 경고
 5. 일반 글은 「상위 글 분량」(경쟁 글 본문 글자 수 3개 이상 + 중앙값, D47)
+6. 같은 주제 소스 섞기 (D110, 가설): 핵심 사실의 출처(URL)가 일반 4개·속보 3개 이상(모자라면 「아직 확인하지 못한 사항」에
+   「같은 주제 소스 n개뿐」 + 이유 → 경고) / 「## 소스 섞기」 표(각도 × S번호)에 소스 2개 이상이 섞인 각도가 하나 이상 /
+   사실 2행 이상인 소스는 「원문 정리」에 그 URL / 일반 글 경쟁 글 분석에 「모두가 말하는 기본」·「한 곳만 말하는 것」
 
 사용법:
   python3 -I check_research.py research/<slug>.md --pages "$SP/pages" [--search-urls "$SP/research_search_urls.txt"]
@@ -27,6 +30,8 @@ DATE = re.compile(r"^(\d{4}-\d{2}-\d{2}|-)$")
 URL_RE = re.compile(r"https?://[^\s)|<>」]+")
 DIGIT = re.compile(r"[0-9０-９]")
 ELLIPSIS = re.compile(r"\s*(?:…|\.\.\.)\s*")
+ANGLES = ["무엇이", "배경", "수치", "사례", "반응", "대책", "한계"]   # 소스 섞기 표의 각도 (D110)
+NEED_SOURCES = {"일반": 4, "속보": 3}
 
 
 def norm_url(u):
@@ -154,6 +159,51 @@ def main():
             f = norm_text(frag)
             if f and f not in body:
                 errs.append(f"{tag}: 원문 문장이 페이지에 없음 → 「{frag[:50]}」 (그대로 옮겼는지 확인)")
+
+    # D110: 같은 주제의 소스를 여러 개 모아 섞는다 (가설 — 1차 출처만이면 같은 사실을 말만 바꿔 되풀이한다)
+    s_url = {}
+    for c in rows:
+        if len(c) == 8 and URL_RE.search(c[4]):
+            s_url[c[0]] = norm_url(URL_RE.search(c[4]).group(0))
+    src_rows = {}
+    for sid, u in s_url.items():
+        src_rows[u] = src_rows.get(u, 0) + 1
+    need = NEED_SOURCES.get(route, 4)
+    pend = re.search(r"^## 아직 확인하지 못한 사항\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if rows and len(src_rows) < need:
+        msg = (f"같은 주제 소스 {len(src_rows)}개 — {route or '일반'} {need}개 이상 (1차 출처 + 같은 주제를 다룬 기사·해설·다른 언어권 보도, D110)")
+        if pend and "같은 주제 소스" in pend.group(1):
+            warns.append(msg + " — 「아직 확인하지 못한 사항」에 이유 있음")
+        else:
+            errs.append(msg + " / 더 찾지 못했으면 「아직 확인하지 못한 사항」에 「같은 주제 소스 n개뿐 — 이유」")
+    mix = re.search(r"^## 소스 섞기[^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if not mix:
+        errs.append("「## 소스 섞기」 절 없음 — 각도(무엇이·배경·수치·사례·반응·대책·한계) × 소스(S번호) 표 (D110)")
+    else:
+        filled, mixed = 0, 0
+        for ln in mix.group(1).splitlines():
+            if not ln.startswith("|") or re.match(r"^\|\s*(각도|-{2,})", ln):
+                continue
+            cells = [x.strip() for x in ln.strip().strip("|").split("|")]
+            sids = set(re.findall(r"\bS\d+\b", " ".join(cells[1:])))
+            if sids:
+                filled += 1
+            if len({s_url[s] for s in sids if s in s_url}) >= 2:
+                mixed += 1
+        if mixed == 0:
+            errs.append("「소스 섞기」: 소스 2개 이상이 섞인 각도가 없음 — 한 소스만 따라가면 전재·되풀이가 된다 (D110)")
+        if filled < 4:
+            warns.append(f"「소스 섞기」: 채운 각도 {filled}개 — 7개 중 4개 이상을 노려 본다 (빈 각도는 「없음」)")
+    summ = re.search(r"^## 원문 정리\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    summ_urls = {norm_url(u) for u in URL_RE.findall(summ.group(1))} if summ else set()
+    for u, n in sorted(src_rows.items()):
+        if n >= 2 and u not in summ_urls:
+            warns.append(f"사실 {n}행의 소스가 「원문 정리」에 없음 — 소스마다 무엇을 어떤 순서로 말하는지 (D104·D110): {u}")
+    if route == "일반":
+        comp_txt = comp_m.group(1) if (comp_m := re.search(r"^## 일본어 경쟁 글 분석\s*\n(.*?)(?=^## (?!#)|\Z)", text, re.S | re.M)) else ""
+        for k in ("모두가 말하는 기본", "한 곳만 말하는 것"):
+            if k not in comp_txt:
+                warns.append(f"일본어 경쟁 글 분석에 「{k}」 없음 — 경쟁 글도 재료로 (D110)")
 
     if rows and not has_a:
         warns.append("A등급 출처가 하나도 없음 — 주장마다 A등급 1개 이상 (1차 출처를 찾아간다)")
