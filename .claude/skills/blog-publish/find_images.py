@@ -5,6 +5,7 @@
   diagram  편집부가 노트 사실로 만든 그림 (SVG, 본문에 그대로 넣는다)
   commons  Wikimedia Commons — CC0·퍼블릭 도메인·CC BY·CC BY-SA만, 상표·초상 제한 표시가 없는 것
   usgov    미국 연방 기관 저작물 (17 U.S.C. §105, 퍼블릭 도메인) — 크레디트가 따로 붙은 사진은 제외
+  video    1차 출처(발행처 공식 채널)의 YouTube 영상 — 내려받지 않고 youtube-nocookie 임베드(링크로 보이게), 캡션에 채널「제목」·링크 (D105)
   official 1차 출처(공식 발표·도움말)의 화면·도해 — 일본 저작권법 32조 「인용」 모양으로 (D104): 내려받아 그대로(가공 없음),
            캡션에 「出典：<발행처>「<페이지 제목>」」, 본문이 그 화면을 설명. 사람이 ◆ Ghost 미리보기에서 남김/뺌
 쓰지 않는 것: 뉴스·블로그 사진, 이미지 검색 결과, 이용 조건을 모르는 이미지, 타사 로고, 1차 출처가 아닌 화면 캡처·프레스킷
@@ -14,6 +15,7 @@
   python3 -I find_images.py add-commons "File:XXX.jpg" <slug> --section 2 --alt "..." --caption "..."
   python3 -I find_images.py add-diagram <svg파일> <slug> --section 1 [--slot N] --alt "..." --caption "...（出典：…）"
   python3 -I find_images.py add-usgov <이미지URL> <slug> --page <실린 페이지 URL> --agency CISA --section 3 --alt "..." --caption "..."
+  python3 -I find_images.py add-video <YouTube URL> <slug> --page <소개한 1차 출처 페이지> --section 2 [--slot N] --alt "..." --caption "..."
   python3 -I find_images.py add-official <이미지URL> <slug> --page <실린 페이지 URL> --publisher Anthropic --page-title "…" --section 3 [--slot N] --alt "..." --caption "..."
   python3 -I find_images.py list <slug>
   python3 -I find_images.py drop <slug> <번호>        # 사람이 「이미지 N 빼」라고 하면
@@ -99,7 +101,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("search"); s.add_argument("q"); s.add_argument("--n", type=int, default=8)
-    for name in ("add-commons", "add-diagram", "add-usgov", "add-official"):
+    for name in ("add-commons", "add-diagram", "add-usgov", "add-official", "add-video"):
         x = sub.add_parser(name)
         x.add_argument("src"); x.add_argument("slug")
         x.add_argument("--section", type=int, required=True, help="몇 번째 본문 H2 아래에 (1부터)")
@@ -107,6 +109,8 @@ def main():
         x.add_argument("--slot", type=int, help="설계안 그림 자리 N번째 행 — 초안의 <!-- 그림 N --> 자리에 넣는다 (D97)")
         if name == "add-usgov":
             x.add_argument("--page", required=True); x.add_argument("--agency", required=True)
+        if name == "add-video":
+            x.add_argument("--page", required=True)
         if name == "add-official":
             x.add_argument("--page", required=True); x.add_argument("--publisher", required=True)
             x.add_argument("--page-title", required=True)
@@ -169,6 +173,23 @@ def main():
             sys.exit(f"❌ {host}는 미국 연방 기관 목록에 없음 — 주 정부·민간 사이트는 퍼블릭 도메인이 아니다")
         items.append({**base, "kind": "usgov", "src": a.src, "page": a.page, "credit": a.agency,
                       "license": "Public domain (17 U.S.C. §105)", "license_url": "https://www.copyright.gov/title17/92chap1.html#105"})
+    elif a.cmd == "add-video":
+        m = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtube-nocookie\.com/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", a.src)
+        if not m:
+            sys.exit("❌ YouTube 영상 주소가 아님 (watch?v= / youtu.be / embed)")
+        vid = m.group(1)
+        r = subprocess.run(["curl", "-sS", "--max-time", "30", "-A", UA,
+                            f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={vid}&format=json"],
+                           capture_output=True, text=True)
+        try:
+            info = json.loads(r.stdout)
+        except Exception:
+            sys.exit("❌ 영상 정보를 못 읽음 — 비공개·삭제·임베드 금지 영상일 수 있다")
+        items.append({**base, "kind": "video", "src": vid, "page": a.page,
+                      "video_url": f"https://www.youtube.com/watch?v={vid}", "page_title": info.get("title", ""),
+                      "credit": info.get("author_name", ""), "channel_url": info.get("author_url", ""),
+                      "license": "埋め込み（YouTube）"})
+        print(f"영상: {info.get('author_name')}「{info.get('title')}」 — 채널이 1차 출처(발행처)인지 확인")
     elif a.cmd == "add-official":
         if not a.src.startswith("https://") or not a.page.startswith("https://"):
             sys.exit("❌ 이미지·페이지 주소는 https://")

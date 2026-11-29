@@ -86,6 +86,8 @@ def main():
         body = re.search(r"^## 원문 정리\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S).group(1)
         if len(re.findall(r"^### ", body, re.M)) < 1 or len(body.strip()) < 150:
             warns.append("「## 원문 정리」가 비었거나 짧음 — 출처마다 `### 출처 이름` + 5~10줄 (D104)")
+    if not any(h.startswith("영상 후보") for h in heads):
+        warns.append("절 「## 영상 후보」 없음 — 1차 출처가 실은 영상·발행처 공식 채널 영상(URL·채널·제목·섹션), 없으면 「없음」 (D105)")
     if not any(h.startswith("이미지 후보") for h in heads):
         warns.append("절 「## 이미지 후보」 없음 — 1차 출처의 화면·도해 후보(URL·페이지·내용·S번호·이용 조건), 없으면 「없음」 (D103)")
 

@@ -60,7 +60,8 @@ DRAFT_RATIO = 0.9
 BOX_ONLY = ("3行まとめ", "代表ヤン")
 NEW_SECTIONS = ["검색 화면", "그림 자리"]   # D95·D96
 NEW_SECTIONS_FROM = "2026-11-28"
-FIG_MAX = {"속보": 2, "일반": 4}         # D55·D96
+FIG_MAX = {"속보": 2, "일반": 4}         # D55·D96 (영상은 따로)
+VIDEO_MAX = {"속보": 1, "일반": 2}       # D105
 S_RE = re.compile(r"S\d+")
 
 
@@ -474,15 +475,24 @@ def main():
     fig_txt = "\n".join(sec.get("그림 자리", []))
     if new_rule and not figs and "없음" not in fig_txt:
         E("「그림 자리」가 비어 있음 — 표 또는 「- 없음 (이유)」 (D96)")
-    cap = FIG_MAX["속보" if route == "속보" else "일반"]
-    if len(figs) > cap:
-        E(f"그림 자리 {len(figs)}개 (규칙: {'속보' if route == '속보' else '일반'} {cap}개까지, D55·D96)")
+    rk = "속보" if route == "속보" else "일반"
+    n_vid = sum(1 for r in figs if "영상" in r[1])
+    cap = FIG_MAX[rk]
+    if len(figs) - n_vid > cap:
+        E(f"그림 자리 {len(figs) - n_vid}개 (규칙: {rk} {cap}개까지, D55·D96 — 영상 제외)")
+    if n_vid > VIDEO_MAX[rk]:
+        E(f"영상 자리 {n_vid}개 (규칙: {rk} {VIDEO_MAX[rk]}개까지, D105)")
     for r in figs:
         no, kind_, what, facts = r[:4]
         if no not in toc_nos:
             E(f"그림 자리 섹션 「{no}」이 목차에 없음")
-        if not ("편집부 그림" in kind_ or "사진" in kind_ or "공식 화면" in kind_):
-            E(f"그림 자리 {no} 종류 「{kind_}」 — 「공식 화면 — 후보 N」·「편집부 그림 — …」·「사진 — …」 (D96·D104)")
+        if not ("편집부 그림" in kind_ or "사진" in kind_ or "공식 화면" in kind_ or "영상" in kind_):
+            E(f"그림 자리 {no} 종류 「{kind_}」 — 「공식 화면 — 후보 N」·「영상 — 후보 N」·「편집부 그림 — …」·「사진 — …」 (D96·D104·D105)")
+        if "영상" in kind_:   # D105 — 노트 「영상 후보」의 번호여야 한다
+            m_ = re.search(r"후보\s*(\d+)", kind_)
+            cand = re.search(r"^## 영상 후보\s*\n(.*?)(?=^## |\Z)", note, re.M | re.S) if note else None
+            if not m_ or not cand or not re.search(rf"^\|\s*{m_.group(1)}\s*\|", cand.group(1), re.M):
+                E(f"그림 자리 {no} 「{kind_}」 — 노트 「## 영상 후보」 표에 그 번호가 없음 (D105)")
         if "공식 화면" in kind_:   # D104 — 노트 「이미지 후보」의 번호여야 한다
             m_ = re.search(r"후보\s*(\d+)", kind_)
             cand = re.search(r"^## 이미지 후보\s*\n(.*?)(?=^## |\Z)", note, re.M | re.S) if note else None

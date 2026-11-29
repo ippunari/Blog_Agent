@@ -313,7 +313,7 @@ def cta_parts(label, inner, inline, cta_map):
     return {"kicker": c["kicker"], "texts": texts, "btn": btn}
 
 
-IMG_OK = re.compile(r"^(CC0|Public domain|PD\b|CC BY(-SA)? \d(\.\d)?|編集部作成|引用（著作権法32条）)", re.I)
+IMG_OK = re.compile(r"^(CC0|Public domain|PD\b|CC BY(-SA)? \d(\.\d)?|編集部作成|引用（著作権法32条）|埋め込み（YouTube）)", re.I)
 
 
 def figure(it, out_dir, n):
@@ -325,6 +325,16 @@ def figure(it, out_dir, n):
         svg = re.sub(r'id="([^"]+)"', lambda m: f'id="fig{n}-{m.group(1)}"', svg)
         svg = re.sub(r'aria-labelledby="([^"]+)"', lambda m: f'aria-labelledby="fig{n}-{m.group(1)}"', svg)
         return f'<figure class="cs-fig">{svg.strip()}<figcaption>{cap}</figcaption></figure>'
+    if it["kind"] == "video":   # D105 — 1차 출처 공식 채널 영상, youtube-nocookie 임베드 + 캡션에 채널「제목」 링크
+        vid = html.escape(it["src"])
+        cred = (f'動画：<a href="{html.escape(it["video_url"])}">{html.escape(it["credit"])}「{html.escape(it["page_title"])}」</a>'
+                f'（YouTube）')
+        return (f'<figure class="cs-fig cs-video"><div style="position:relative;width:100%;padding-top:56.25%">'
+                f'<iframe src="https://www.youtube-nocookie.com/embed/{vid}?rel=0" title="{html.escape(it["alt"])}" '
+                f'style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" loading="lazy" '
+                f'allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
+                f'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'
+                f'<figcaption>{cap} {cred}</figcaption></figure>')
     if it["kind"] == "official":   # D104 — 1차 출처 공식 화면, 32조 인용: 캡션에 발행처「페이지 제목」+ 링크
         src = it.get("ghost_url") or it["src"]
         cred = f'出典：<a href="{html.escape(it["page"])}">{html.escape(it["credit"])}「{html.escape(it["page_title"])}」</a>'
@@ -534,14 +544,20 @@ def main():
         if it["kind"] != "diagram" and not it.get("page"):
             E(f"이미지 {it.get('n')}: 출처 페이지(page)가 없음")
     cap_n = 2 if route == "속보" else 4
-    if len(imgs_keep) > cap_n:
-        W(f"본문 이미지 {len(imgs_keep)}장 — {route or '일반'} 글은 {cap_n}장까지")
+    n_img = sum(1 for it in imgs_keep if it["kind"] != "video")
+    if n_img > cap_n:
+        W(f"본문 이미지 {n_img}장 — {route or '일반'} 글은 {cap_n}장까지")
+    n_vid = sum(1 for it in imgs_keep if it["kind"] == "video")
+    if n_vid > (1 if route == "속보" else 2):
+        W(f"본문 영상 {n_vid}개 — {route or '일반'} 글은 {1 if route == '속보' else 2}개까지 (D105)")
     img_table = "| 번호 | 종류 | 넣은 곳 | 출처 · 라이선스 | 설명 | 판단 |\n|---|---|---|---|---|---|\n" + "\n".join(
         f"| {it['n']} | {it['kind']} | 섹션 {it['section']} | {it.get('page', '편집부 작성')} · {it['license']} | {it['caption']} | "
         f"{'남김(기본)' if it.get('keep', True) else '뺌'} |" for it in imgs) if imgs else "- 없음"
     n_off = sum(1 for it in imgs_keep if it["kind"] == "official")
     official_check = (f"\n- [ ] **공식 화면 이미지 {n_off}장** (D104): 1차 출처의 화면인지, 캡션에 출처(발행처「페이지 제목」·링크)가 보이는지, "
                       "본문이 그 화면을 설명하는지(인용 — 본문이 주) 보고 남김/뺌") if n_off else ""
+    if n_vid:
+        official_check += (f"\n- [ ] **영상 {n_vid}개** (D105): 미리보기에서 재생되는지, 발행처 공식 채널인지, 캡션의 채널「제목」 링크 — 남김/뺌")
     # D103·D104: 조사 노트 「이미지 후보」 — 글에 넣은 것 말고 남은 후보를 사람에게 보여 준다
     official = "- 없음"
     note_p = root / fm.get("research", "-")

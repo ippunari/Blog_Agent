@@ -60,8 +60,10 @@ python3 -I $I add-diagram publish/<slug>/img/<이름>.svg <slug> --section N --s
 python3 -I $I search "<영어 검색어>"            # Commons 후보 (라이선스·상표 제한·부적절 맥락은 자동으로 거름)
 python3 -I $I add-commons "File:…" <slug> --section N --alt "…" --caption "…（イメージ）"
 python3 -I $I add-usgov <이미지URL> <slug> --page <실린 페이지> --agency CISA --section N --alt "…" --caption "…"
+python3 -I $I add-video <YouTube URL> <slug> --page <소개한 1차 출처 페이지> --section N --slot K --alt "…" --caption "…"
 python3 -I $I add-official <이미지URL> <slug> --page <실린 페이지> --publisher Anthropic --page-title "<페이지 제목>" --section N --slot K --alt "…" --caption "…"
 ```
+- **영상** (D105): 설계안 그림 자리가 「영상 — 후보 N」이면 노트 「영상 후보」 N의 URL로 `add-video` — oEmbed로 채널·제목을 확인(발행처 공식 채널인지 본다)하고 youtube-nocookie로 임베드, 캡션에 채널「제목」 링크. 초안의 `<!-- 그림 K -->` 자리에 들어간다. ◆ 미리보기에서 재생 확인
 - **공식 화면 먼저** (D104): 설계안 그림 자리 종류가 「공식 화면 — 후보 N」이면 노트 「이미지 후보」 N의 이미지 URL로 `add-official`. 내려받아 `img/official-N.*`로 두고(가공 없음), 캡션 뒤에 「出典：발행처「페이지 제목」」 링크가 붙는다(32조 인용 모양). ghost_upload가 Ghost에 올려 주소를 바꾼다. **받은 이미지를 직접 열어 본다** — 글 내용과 맞는지, 개인 정보·다른 회사 로고가 없는지. 승인을 기다리지 않고 넣고, 사람이 ◆ Ghost 미리보기에서 남김/뺌 (2026-11-29 사용자)
 - **그다음 편집부 그림**: 노트 사실(날짜·판 번호·순서·비교)을 SVG로. 사이트 색(남색 #18394b·주황 #df7138·민트 #dde9e3·크림 #fbf6ea), viewBox로 크기 맞춤, 글자는 일본어. 그림 안에 출처 줄을 넣지 않는다(캡션에). 노트에 없는 사실·날짜는 넣지 않는다 (철칙 4)
 - **사진**: 후보 썸네일을 내려받아 **직접 열어 본다** — 알아볼 수 있는 얼굴·로고·글자, 사건·정치 맥락이 있으면 쓰지 않는다. 캡션은 사실을 새로 말하지 않는 설명(「〜（イメージ）」)
@@ -90,6 +92,7 @@ echo "<html><body style='margin:0'><iframe src='file://$P/preview.html' style='w
 "$C" --headless=new --disable-gpu --hide-scrollbars --user-data-dir=$SP/chrome --allow-file-access-from-files --window-size=600,10000 --screenshot=$SP/pv-m.png "file://$SP/m.html"
 ```
   (긴 그림은 Pillow로 2,000~2,500px씩 잘라서 본다)
+  - **영상이 있으면** `file://`로는 YouTube가 「エラー 153」(referrer 없음)을 낸다 — `publish/<slug>/`에서 `python3 -m http.server 8765`를 띄워 `http://localhost:8765/preview.html`로 찍고, 끝나면 서버를 끈다 (D105). Ghost·공개 화면에서는 문제없다
 - **속보는 1차 출처를 한 번 다시 본다** (D103): 노트 A등급 URL을 `fetch_page.py`로 열어 노트 원문 문장이 그대로 있는지 확인 — 바뀌었으면 멈추고 blog-research로 (사실 대조는 원문 페이지를 다시 열지 않는다)
 - 노트 「이미지 후보」가 있으면 ghost.md 4-3에 「승인 뒤 사용 가능」으로 자동으로 나온다 — 글에는 넣지 않는다 (D55)
 - 카드 머리에 `publish: publish/<slug>/ (YYYY-MM-DD)` 추가. 상태는 「발행 준비」 그대로 (◆ 미리보기 대기)
