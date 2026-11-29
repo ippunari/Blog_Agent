@@ -13,7 +13,7 @@ drafts/<slug>.md 를 rules/voice-hikari.md 7장(D49)·rules/common.md 4·6장·r
  3. 「〜ね。」「〜よ。」 끝맺음 (질문 「？」 문장은 제외), 같은 어미 3연속, 「〜てください」 문단당 2회, 「ぜひ」 글당 1회
  4. 일본어 AI 문투, 관청 말투·판단이 필요한 말 (경고)
  5. 리듬: 71~80자 문장(경고), 긴 문장만 이어지는 문단(D78), 体言止め 후보, 「の」 3연속 후보
- 6. 한자 비율 25~35% (40% 넘으면 오류)
+ 6. 한자 비율 30~42% (48% 넘으면 오류, D114)
  7. 메타: 검색용 제목·메타 설명·SNS 제목·설명·excerpt·slug — 길이·키워드·대조된 문장인지
  8. 초안 점검(blog-draft/check_draft.py)을 같이 돌린다
 
@@ -50,7 +50,8 @@ FRIENDLY_END = re.compile(r"(ね|よ|よね|ですよ|わ)。$")
 QUOTE = re.compile(r"「[^「」]*」|『[^『』]*』")
 # D78: 한자 6자 연속 금지의 예외 — 기관·법률·직함 이름 (줄이면 사실이 흐려진다: 最高研究責任者 → 研究部門の責任者)
 NAME_SUFFIX = re.compile(r"(委員会|機構|協会|研究所|大学|省|庁|局|法|条例|責任者|担当者|部長|課長|社長|会長|理事長|長官|大臣|本部|機関|裁判所|銀行)$")
-KANJI_RANGE = {"default": (25, 35), "보안 사고 해설": (25, 38), "보안 대책 가이드": (25, 38)}
+KANJI_RANGE = {"default": (30, 42), "보안 사고 해설": (30, 44), "보안 대책 가이드": (30, 44)}   # D114: 일본 해설 글 상위 5편 34~45% (D49의 25~35%를 바꿈)
+KANJI_ERROR = 48
 # D101: yomiyasu (vendor/yomiyasu, MIT, 판 고정) — 경고로만. 우리 글 틀·다른 점검과 겹치거나 부딪치는 규칙은 뺀다
 YOMI = HERE / "vendor" / "yomiyasu"
 YOMI_SKIP = {"excess_list",        # 글 뼈대(わかること·3行まとめ·순서 목록)가 목록이다 (D47)
@@ -202,8 +203,9 @@ def meaning_diff(root, before, after):
     # 같은 문장이 여러 종류(숫자·부정·의무…)로 나오면 한 줄로 묶는다
     grouped = {}
     for m in d.get("meaning_risks", []):
-        key = re.sub(r"\*\*", "", m.get("new", ""))
-        g = grouped.setdefault(key, [m.get("new_line") or m.get("old_line"), [], m.get("old", ""), m.get("new", "")])
+        new, old = m.get("new") or "", m.get("old") or ""   # 지운 문장은 new가 null (2026-11-29 TypeError)
+        key = re.sub(r"\*\*", "", new or old)
+        g = grouped.setdefault(key, [m.get("new_line") or m.get("old_line"), [], old, new])
         if m.get("kind") and m["kind"] not in g[1]:
             g[1].append(m["kind"])
     return [(ln, "·".join(k), old, new) for ln, k, old, new in grouped.values()], None
@@ -384,8 +386,8 @@ def check(a, root):
     # 6. 한자 비율
     k, kana, ratio = metrics(text, bl)
     lo, hi = KANJI_RANGE.get(f.get("type", ""), KANJI_RANGE["default"])
-    if ratio > 40:
-        E(f"한자 비율 {ratio:.1f}% — 40% 넘음. ひらく·쉬운 말로 (7-1)")
+    if ratio > KANJI_ERROR:
+        E(f"한자 비율 {ratio:.1f}% — {KANJI_ERROR}% 넘음. 형식명사·보조동사를 펴고, 긴 한자 연속을 나눈다 (7-1, D114)")
     elif not lo <= ratio <= hi:
         W(f"한자 비율 {ratio:.1f}% (목표 {lo}~{hi}%, 글 종류 {f.get('type', '-')})")
 

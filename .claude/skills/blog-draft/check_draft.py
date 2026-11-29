@@ -444,8 +444,11 @@ def main():
                 E(f"첫 문단 200자 안에 사건 검색어 「{ek}」가 없음 (속보)")
     # --- 리드 = 글 전체 요약 (D104 — D53의 「훅 S번호가 리드 앞 2문장」 오류를 바꿈)
     lead_sents = [x.strip() for x in re.findall(r"[^。]*。(?:\s*\[S\d+\])*", lead) if x.strip()]
-    if re.search(r"この記事では[^。]*(説明|解説|紹介|まとめ)(します|しました|ます)", lead_p):
-        W("리드에 「この記事では〜を説明します」 — 목차 문장 대신 결론(하는 법·조심할 것)을 바로 쓴다. 목차는 「この記事でわかること」가 맡는다 (D108)")
+    toc_re = r"(この記事|本記事)では[^。]*(説明|解説|紹介|まとめ)(します|しました|ます)"
+    toc_i = [i for i, s in enumerate(lead_sents) if re.search(toc_re, s)]
+    # D114: 결론 뒤 끝의 안내 한 문장(「本記事では〜をまとめます」)은 일본 해설 글의 보통 꼴 — 첫 문장이 목차이거나 안내뿐인 리드만 경고
+    if toc_i and (toc_i[0] == 0 or len(lead_sents) - len(toc_i) < 2):
+        W("리드가 목차 문장으로 시작하거나 결론이 없음 — 정의·결론(하는 법·조심할 것)을 먼저 쓰고, 「本記事では〜をまとめます」는 끝에 한 문장만 (D108 → D114)")
     if lead_p and len(lead_sents) < 2:
         W("리드가 한 문장뿐 — 리드는 글 전체를 한 문단으로 요약한다 (무엇인지 → 무엇이 바뀌었나 → 이 글이 알려 주는 것, D104)")
 
@@ -475,6 +478,20 @@ def main():
             n_a = sum(non_h2.count(norm(x)) for x in alts)
             if n_t < 2 and n_a > n_t:   # 검색어가 본문에 거의 없고 쉬운 말로 대신한 경우만 (確かめる 등은 부드러운 일본어로 써도 된다, D49)
                 W(f"검색어 「{term}」 대신 「{'/'.join(alts)}」를 더 많이 씀 ({n_a} > {n_t}) — 독자가 검색하는 말을 쓴다 (D54)")
+    # D114 키워드: 본문 섹션마다 메인 키워드 낱말이 한 번은 (H2 밖, 사용자: 「키워드와 검색은 항상 신경 써야 해」)
+    sec_body, cur = {}, None
+    for l in lines:
+        if l.startswith("## "):
+            cur = l[3:].strip()
+            sec_body[cur] = []
+        elif cur and not l.startswith(("#", "<!--")):
+            sec_body[cur].append(plain(l))
+    no_main = [h for h, bl_ in sec_body.items()
+               if not re.search(r"SOURCES|よくある質問|FAQ|[가-힣]", h)
+               and not any(t in norm(" ".join(bl_)) for t in main_toks)]
+    if no_main:
+        W(f"본문에 메인 키워드 낱말({'·'.join(sorted(main_toks))})이 한 번도 없는 섹션: " + " / ".join(h[:20] for h in no_main)
+          + " — 섹션 첫 문단에 자연스럽게 한 번 (D114)")
     if subs and lead_p and not any_lead:
         W("리드 200자 안에 서브 키워드 핵심어가 하나도 없음 (D53)")
     if subs and not any_meta:
@@ -681,7 +698,8 @@ def main():
         placed += 1
         n_ = mn.group(1)
         label = r[0][:45]
-        need_table = any(k in (r[0] + " " + (r[2] if len(r) > 2 else "")) for k in ("판정표", "표", "체크리스트"))
+        # 「표시」「표기」는 표(table)가 아니다 — 메모 「편집부 예로 표시」가 표를 요구하던 잘못 (2026-11-29)
+        need_table = bool(re.search(r"판정표|체크리스트|표(?!시|기|현)", r[0] + " " + (r[2] if len(r) > 2 else "")))
         hits = [x for x in marks.get(n_, []) if x[1] == h]
         if not hits:
             if f"차별 {n_}" in changed:

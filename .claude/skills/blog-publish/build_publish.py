@@ -277,6 +277,9 @@ def render_box(d, inline):
         return f'<div class="cs-lim"><strong>{html.escape(label)}：</strong>{box_text(inner, inline)}</div>'
     if typ == "cta":
         return ("CTA", label, inner)  # 호출한 쪽에서 처리
+    if typ == "box" and label and label not in ("3行まとめ", "こんな方に", "この記事でわかること"):
+        # 본문 안 이름 붙은 상자(샘플·ひな形 등) — 요약 상자(cs-key) 모양에 제목 (2026-11-29, 社内ルール 1枚のサンプル)
+        return f'<div class="cs-key cs-sample"><b>{html.escape(label)}</b>{box_text(inner, inline)}</div>'
     if typ == "trial":   # 사람 실습 자리 표시 (D79) — 미리보기에서 눈에 띄게, 발행 전에 반드시 채운다
         TRIAL["pending"] = True
         return ('<div class="cs-trial-pending" style="border:3px dashed #d33;background:#fff4f2;padding:16px;'

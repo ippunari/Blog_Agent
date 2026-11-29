@@ -334,6 +334,7 @@ th{background:var(--code);font-size:13px}
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음</dd>
     <dt>스크립트</dt><dd><ul>
       <li><code>check_draft.py</code> D108 경고: 리드 목차 문장, 3行まとめ 2~3줄·정의, こんな方に·わかること 줄 끝, 案内 한 문장·「章」, 직답↔순서 목록 되풀이 — 쓰기 전 natural-ja guide·examples (D107), 섹션 まとめ·FAQ 답이 본문과 거의 같은 말 (D110)</li>
+      <li><code>check_draft.py</code> D114: 리드 끝 「本記事では〜をまとめます」 한 문장은 통과(첫 문장이 목차이거나 결론이 없을 때만 경고), 본문 섹션마다 메인 키워드 낱말 1회 / 차별 포인트 「표」 판정에서 「표시·표기」 제외</li>
       <li><code>check_draft.py</code> 설계안과 H2·제목 일치, 직답 길이, S번호가 노트에 있는지, 실습·대표 의견 지어내기(철칙 1), 금지 표현, 표기 (<code>--write-sources</code>). 사람 실습 결과 전이면 <code>:::trial 実習待ち</code> 자리 표시 상자 1개 필수 (D79). 그림 표시가 설계안 그림 자리의 섹션·사실 옆에 있는지(D97), 구조 되풀이 경고 — 문장 시작·섹션 첫 이음말·목록/문단 길이·글 자체를 말하는 문장 (D97, 경고만)</li>
       <li><code>glossary_sync.py</code> 사이트 <code>/ja/glossary</code> → <code>glossary_site.json</code></li>
     </ul></dd>
@@ -399,6 +400,7 @@ th{background:var(--code);font-size:13px}
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음 (사람은 다음 단계 미리보기에서 본다)</dd>
     <dt>스크립트</dt><dd><ul>
       <li><code>check_polish.py</code> textlint·문장 길이 80자·「〜ね/〜よ」·같은 어미 3연속 등 (<code>--strip-invisible</code> 특수 문자 제거, <code>--write-memo</code> 체크리스트 표) + yomiyasu lint 경고·같은 말 몰림·「版」 (D100·D101)·「初期設定」 통일·번역투 3꼴 (D102)·띄어 쓴 검색 모양·「〜化ができる」·꼴 섞인 나열 (D106) — <b>문장·문단 패턴은 natural-ja <code>check_ja.py</code>를 불러 씀</b>(strong = 오류), 메타·excerpt는 <code>meta_shape()</code> 짧은 소개문 모양 (D107·D108)</li>
+      <li><code>check_polish.py</code> 한자 비율 30~42%(오류 48, D114 — 전 25~35%) <code>KANJI_RANGE</code>·<code>KANJI_ERROR</code> / <code>--meaning-diff</code>는 지운 문장도 처리</li>
       <li><code>check_polish.py --snapshot</code>(시작) → <code>--meaning-diff</code>(재대조 전): 숫자·부정·의무가 바뀐 문장 → 재대조 대상에 더함. 사본 <code>drafts/.before-polish/</code>는 로컬만 (D101)</li>
       <li>빌려 씀: blog-factcheck <code>check_factcheck.py --recheck</code> — 다듬기·편집자 검토를 모두 끝낸 뒤 <b>한 번만</b>, 「재대조 대상」만 서브 에이전트에게 (D61)</li>
     </ul></dd>
@@ -444,6 +446,7 @@ th{background:var(--code);font-size:13px}
     </ol>⚠ Ghost 미리보기(<code>/p/…</code>)는 사이트가 간단한 화면으로 그려 전체 폭 이미지·흰 보드가 안 보인다 — 최종 모양은 공개 화면</dd>
     <dt>스크립트</dt><dd><ul>
       <li><code>build_publish.py</code> 3行まとめ 2~3줄, 상자 제목은 줄 수대로 「2行まとめ」「3行まとめ」 (D108)</li>
+      <li><code>build_publish.py</code> 본문 안 이름 붙은 상자(<code>:::box 생성AIの利用ルール…</code> 같은 샘플) → 요약 상자 모양 <code>cs-key cs-sample</code> (2026-11-29)</li>
       <li><code>build_publish.py</code> 초안 → HTML 카드 2개·미리보기·ghost.md·ghost.json (<code>[S]</code> 삭제, <code>:::</code> 상자 → 템플릿, <code>hta-top</code> 보드, FAQ JSON-LD, <code>--check-links</code>)</li>
       <li><code>make_hero_ai.py</code> 대표 이미지 후보 — 초안 요약(제목·3行まとめ·H2)을 프롬프트에, 기본 Codex(ChatGPT 구독) / <code>--engine api</code></li>
       <li><code>make_hero.py</code> → 1800×945 WebP 200KB 이하 + 사이트 표시 미리보기(21:9 위·왼쪽 기준·카드 겹침)</li>
@@ -478,6 +481,7 @@ th{background:var(--code);font-size:13px}
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음 — 되풀이되는 지적을 규칙에 더할지만 정한다</dd>
     <dt>파일</dt><dd><ul>
       <li><code>guide.md</code> 규칙 §0~§10 · <code>examples.md</code> 사람과 고친 ✕→○ 예문 (2026-11-29 Claude 글 16묶음)</li>
+      <li><code>check_ja.py</code> §11 해설 글의 목소리 (D114): 출처를 주어로 한 문장 1000자당 1번·「編集部では」 글당 2번·「可能です/でしょう」 비율·본문 섹션 절반에 「たとえば」 예 — 일본 해설 글 5편과 비교해 정함</li>
       <li><code>check_ja.py</code> 단독 실행 <code>python3 -I check_ja.py &lt;글&gt;</code> 또는 import(<code>check_text</code>·<code>check_sentence</code>·<code>meta_shape</code>), 경고만 — 「strong」은 블로그에서 오류</li>
       <li><code>review.md</code> 일본어 편집자 검토 지시(서브 에이전트)</li>
     </ul></dd>
