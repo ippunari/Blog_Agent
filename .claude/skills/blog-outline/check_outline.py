@@ -87,8 +87,26 @@ def has_kw(text, kw):
     return all(norm(tok) in t for tok in kw.split() if tok)
 
 
+def _topic_q_tails():
+    """질문형의 뜻은 rules/blog-topic.md 「질문형의 뜻」(D87) = check_topics.py Q_TAILS가 원본 — 따로 목록을 두면 어긋난다"""
+    import importlib.util
+    p = Path(__file__).resolve().parent.parent / "blog-topic" / "check_topics.py"
+    try:
+        spec = importlib.util.spec_from_file_location("check_topics_q", p)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return tuple(m.Q_TAILS), m.Q_KATA
+    except Exception:
+        return (), None
+
+
+TOPIC_Q_TAILS, TOPIC_Q_KATA = _topic_q_tails()
+
+
 def is_question(kw):
-    return any(w in kw for w in QUESTION_WORDS)
+    if any(w in kw for w in QUESTION_WORDS) or any(w in kw for w in TOPIC_Q_TAILS):
+        return True
+    return bool(TOPIC_Q_KATA and TOPIC_Q_KATA.search(kw))
 
 
 def front(text):
@@ -356,6 +374,11 @@ def main():
             continue
         no, label, h2, kws, ans, facts, fmt, length = r[:8]
         pending = PENDING in ans or PENDING in facts
+        # D108: 직답 메모 칸 끝의 「흐름: …」은 문단 순서 메모 — 직답 길이(40~80자)에서 뺀다
+        ans, _, flow = ans.partition("흐름:")
+        ans = ans.strip()
+        if r in body and not pending and ans not in ("", "-") and not flow.strip() and "FAQ" not in h2 and "よくある質問" not in h2:
+            W(f"{no} 직답 메모 칸 끝에 「흐름: …」이 없음 — 문단이 사실을 잇는 순서 한 줄 (D108)")
         if not re.search(r"[A-Za-z]", label):
             W(f"{no} 영어 라벨 없음")
         if "代表ヤン" in h2 and rep in ("없음", ""):

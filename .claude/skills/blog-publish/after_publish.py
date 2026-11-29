@@ -6,7 +6,8 @@
    200 / 제목 / SOURCES / 남은 초안 표시·실습 자리 표시(D79) 없음 / FAQPage 구조화 데이터가 정확히 1개 / og:image
 3. 역링크: check_outline.py --verify-links 로 넣을 곳을 다시 확인 → publish/<slug>/backlinks.md (사람이 붙일 HTML 조각)
 4. 카드에 published_at·url, status: 발행 완료
-5. 카드·research·outlines·drafts·factcheck·publish/<slug>·research/sources/<slug> 를 각 폴더 done/YYYY-MM/ 로 옮긴다 (D40·D44·D104)
+5. 글 목록 records/posts.jsonl에 한 줄 (D113 — records.py)
+6. 카드·research·outlines·drafts·factcheck·publish/<slug>·research/sources/<slug> 를 각 폴더 done/YYYY-MM/ 로 옮긴다 (D40·D44·D104) — 한 달 뒤 cleanup.py가 지운다 (D113)
 점검 오류가 있으면 2에서 멈춘다 (옮기지 않음). 역링크 위치 오류는 backlinks.md에 적고 사람에게 묻는다
 
 사용법:
@@ -178,6 +179,12 @@ def main():
     freed = prune_heavy(pub)
     if freed:
         print("지움(D112):", ", ".join(f"{n} {s / 1e6:.1f}MB" for n, s in freed))
+    # D113: 로컬 작업 파일은 달이 끝나고 한 달 뒤 지워진다 — Ghost에 없는 정보(키워드·갱신 조건 등)를 글 목록에 한 줄로
+    try:
+        rec = _records().upsert(root, _records().row_from_published(card_p))
+        print(f"글 목록(D113): records/posts.jsonl ← {rec['slug']}")
+    except Exception as e:   # 목록 실패로 발행 처리를 멈추지 않는다 — cleanup.py가 지우기 전에 다시 넣는다
+        print(f"⚠ 글 목록(D113) 기록 실패: {e} — 나중에 records.py --add 로")
     month = when.strftime("%Y-%m")
     moved = []
     for folder, name in (("briefs", f"{slug}.md"), ("research", f"{slug}.md"), ("outlines", f"{slug}.md"),
@@ -196,6 +203,15 @@ def main():
 
 
 HEAVY = ("hero_cand_*.png", "hero_site_preview.png")   # D112: 고르기·미리보기용 — 발행 뒤 쓰지 않음
+
+
+def _records():
+    """같은 폴더의 records.py (python3 -I는 스크립트 폴더를 sys.path에 넣지 않는다)"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("blog_records", HERE / "records.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 def prune_heavy(pub):

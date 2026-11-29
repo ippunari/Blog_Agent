@@ -35,6 +35,8 @@
 - `publish/<slug>/` Ghost에 붙일 발행 파일(임시 방식) — 발행 완료는 `publish/done/YYYY-MM/` (D50)
 - `sns/YYYY-MM-DD.md` 날짜별 SNS 문안 모음(보기용 — 원본은 `publish/done/YYYY-MM/<slug>/sns.md`, D66)
 - `reports/` 주간 리포트
+- `records/posts.jsonl` 글 목록 (작업 파일은 한 달 뒤 지워지고 이것만 남는다, D113)
+- 달 폴더(`done/`·`dropped/`·candidates·topics·sns의 `YYYY-MM/`)는 달이 끝나고 한 달 뒤 지운다 — blog-collect `cleanup.py` (D113)
 - 이 작업 데이터는 **로컬 폴더에만** 둔다. git에는 프로그램(`.claude/skills/`)·규칙·문서·폴더 구조(`.gitkeep`)만 올린다 (D42)
 
 ## 언어

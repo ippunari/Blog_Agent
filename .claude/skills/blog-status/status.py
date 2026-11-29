@@ -116,8 +116,8 @@ def main():
                   f" / Ghost 초안 {r['ghost_draft'] or '(아직 안 올림)'} → 끝나면 「실습 끝났어 {r['slug']}」")
 
     done = sorted((root / "briefs" / "done").glob("*/*.md"))
-    dropped = sorted((root / "briefs" / "dropped").glob("*.md"))
-    print(f"발행 완료 {len(done)}건 (briefs/done/) / 중단 {len(dropped)}건 (briefs/dropped/)")
+    dropped = sorted((root / "briefs" / "dropped").glob("**/*.md"))   # D113: 정리 뒤 dropped/YYYY-MM/
+    print(f"발행 완료 {len(done)}건 (briefs/done/) / 중단 {len(dropped)}건 (briefs/dropped/) — 지난달까지만 남음, 그 전은 records/posts.jsonl (D113)")
     if a.all:
         for p in done:
             f = front(p)

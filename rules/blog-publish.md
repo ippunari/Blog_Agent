@@ -1,6 +1,6 @@
 # blog-publish (발행)
 
-> v2.7 2026-11-29 · 운영하며 보강 · 공통 규칙: [common.md](common.md)
+> v2.8 2026-11-29 · 운영하며 보강 · 공통 규칙: [common.md](common.md)
 
 ## 목적
 이미지를 준비하고, 사람의 최종 확인을 받아 Ghost에 발행·예약한다.
@@ -81,6 +81,7 @@
 - Search Console에 색인 요청 (연결 뒤 — 지금은 남은 일)
 - 시트에 발행 기록
 - 로컬 용량: 발행 폴더의 큰 그림(대표 이미지 후보 `hero_cand_*.png`·사이트 미리보기 `hero_site_preview.png` — 글 1편 용량의 9할)은 발행 뒤 지운다. 최종 `<slug>_hero.webp`·HTML·sns.md·기록은 남긴다 (`after_publish.py`, D112)
+- 글 목록: `after_publish.py`가 발행 처리 때 `records/posts.jsonl`에 한 줄(제목·URL·발행일·경로·글 종류·축·키워드·갱신 조건·【年版】 — `records.py`). done 폴더는 달이 끝나고 한 달 뒤 blog-collect `cleanup.py`가 지우고, 그 직전에 SNS 게시 주소까지 목록에 넣는다 (D113)
 - 주제 카드에 `published_at`·`url`을 적고 `status: 발행 완료` → `briefs/done/YYYY-MM/`로 옮긴다. 같은 slug의 research·outlines·drafts·factcheck도 각 폴더의 `done/YYYY-MM/`로 (D40, D44)
 
 ## 변경 이력
@@ -106,3 +107,4 @@
 - 2026-11-29 v2.5: 본문 이미지 0순위 — 1차 출처 공식 화면(32조 인용 모양, `add-official`), 승인 대신 ◆ 미리보기에서 확인 (D104)
 - 2026-11-28 v2.4: 속보는 넘기기 전에 1차 출처 변경을 한 번 확인, ghost.md에 노트 「이미지 후보」(승인 전 사용 안 함) (D103)
 - 2026-11-29 v2.7: 발행 뒤 큰 그림(hero_cand_*.png·hero_site_preview.png)을 지워 로컬 용량을 줄인다 (D112)
+- 2026-11-29 v2.8: 발행 때 글 목록 records/posts.jsonl에 한 줄, done 폴더는 한 달 뒤 지워진다 (D113)

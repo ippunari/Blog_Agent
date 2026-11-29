@@ -30,6 +30,8 @@ reports/*
 !reports/.gitkeep
 sns/*
 !sns/.gitkeep
+records/*
+!records/.gitkeep
 
 # 파이썬 캐시
 __pycache__/

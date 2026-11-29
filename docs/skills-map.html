@@ -180,6 +180,7 @@ th{background:var(--code);font-size:13px}
     <dt>카드 상태</dt><dd>— (카드를 만들지 않음)</dd>
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음 (Drive 문서는 읽고 댓글만)</dd>
     <dt>스크립트</dt><dd><ul>
+      <li><code>cleanup.py</code> 매 회차 맨 처음(<code>--apply</code>) — 중단 파일 → <code>dropped/YYYY-MM/</code>, candidates·topics·sns 14일 뒤 달 폴더로, 달이 끝나고 한 달 지난 달 폴더 지움 · 지우기 전 카드를 <code>records/posts.jsonl</code>로 (D113)</li>
       <li><code>fetch_feeds.py</code> 피드·KEV·트렌드·자동완성·추적 제품을 한 번에 가져옴 → <code>$SP/fetch.json</code>, <code>fetch.titles.txt</code> (출처 상태 ok·empty·error, 반응 수 はてブ·HN)</li>
       <li><code>check_candidates.py</code> 필수 항목·값·<b>수집 데이터에 없는 URL</b>·counts·검색 안 한 출처(<code>search_done.txt</code>)·언어별 줄 점검 (건수 상한·하한은 보지 않음, D84) + B·C 출처인데 1차 출처가 있으면 발표 일시가 1차 출처 날짜인지 (D94)</li>
       <li><code>export_doc.py</code> Drive용 보기 사본 md 만들기</li>
@@ -297,7 +298,7 @@ th{background:var(--code);font-size:13px}
     <dt>카드 상태</dt><dd><span class="tag t-status">설계 대기</span> → <span class="tag t-status">초안 대기</span> (사람 실습 결과 전이어도 — 「◆ 실습 대기」 행은 자리 표시, D79)</dd>
     <dt><span class="tag t-human">◆ 사람</span></dt><dd>없음. 실습 결과가 오면 「使ってみた」 행만 채운다(상태는 그대로). D80 이전 카드는 키워드를 새 기준으로 갱신 — 메인 키워드도 묻지 않고 바꾼다</dd>
     <dt>스크립트</dt><dd><ul>
-      <li><code>check_outline.py</code> 메타 설명 모양(두 문장·80자·읽점·문서 이름·「とは」 정의·사건 검색어)을 natural-ja <code>meta_shape</code>로 경고, 직답 메모 끝에 「흐름:」 (D108), 본문 H2 절반 이상이 한 소스의 사실만 쓰면 경고 (D110)</li>
+      <li><code>check_outline.py</code> 메타 설명 모양(두 문장·80자·읽점·문서 이름·「とは」 정의·사건 검색어)을 natural-ja <code>meta_shape</code>로 경고, 직답 메모 끝에 「흐름:」 (D108 — 직답 40~80자에서는 뺀다, 없으면 경고), 서브 키워드 질문형은 blog-topic <code>check_topics.py</code> <code>Q_TAILS</code>(D87)를 그대로 읽는다, 본문 H2 절반 이상이 한 소스의 사실만 쓰면 경고 (D110)</li>
       <li><code>serp_view.py</code> 검색 화면 관찰 — AI 개요 유무·답 형식·인용 출처(추정)·関連する質問·상위 10개 → <code>$SP/serp/serp.json</code> (AI 개요 문장은 사실 근거 아님, D95)</li>
       <li><code>check_outline.py</code> 제목 28~35자·메타 80~120자·slug·H2 4~8개·직답 40~80자·검색 화면·그림 자리(속보 2·일반 4, 편집부 그림은 S번호) 등 (<code>--verify-links</code> 역링크 위치 확인)</li>
       <li>빌려 씀: blog-topic <code>suggest.py</code>, blog-research <code>fetch_page.py</code></li>
@@ -448,7 +449,7 @@ th{background:var(--code);font-size:13px}
       <li><code>make_hero.py</code> → 1800×945 WebP 200KB 이하 + 사이트 표시 미리보기(21:9 위·왼쪽 기준·카드 겹침)</li>
       <li><code>find_images.py</code> 본문 이미지 (<b>영상 <code>add-video</code></b> — 1차 출처·공식 채널 YouTube 임베드, D105 · <b>공식 화면 <code>add-official</code></b> — 32조 인용 모양, 내려받아 ghost_upload가 Ghost에 올림, D104 · 편집부 그림·미국 연방 PD·Commons CC). 그림 자리 N번째는 <code>--slot N</code> → 초안 <code>&lt;!-- 그림 N --&gt;</code> 자리에 (D97)</li>
       <li><code>ghost_upload.py</code> Ghost <b>초안만</b> 만들기·갱신 (발행·예약·이메일·삭제 요청은 막음, <code>--dry-run</code>)</li>
-      <li><code>after_publish.py</code> URL·공개 글 점검(<code>[실습 필요]</code>·「◆ 실습 필요」가 남으면 오류, D79)·역링크·카드 완료·큰 그림 PNG 지우기(D112)·done 이동 (<code>--scheduled</code>, <code>--verify-live</code>)</li>
+      <li><code>after_publish.py</code> URL·공개 글 점검(<code>[실습 필요]</code>·「◆ 실습 필요」가 남으면 오류, D79)·역링크·카드 완료·큰 그림 PNG 지우기(D112)·글 목록 <code>records/posts.jsonl</code> 한 줄(<code>records.py</code>, D113)·done 이동 (<code>--scheduled</code>, <code>--verify-live</code>)</li>
     </ul></dd>
     <dt>규칙</dt><dd><code>rules/blog-publish.md</code> (D50·D55·D62~D65), <code>rules/common.md</code> 1장 CTA·6장 SEO 9~12·7장 운영 보안</dd>
   </dl>
