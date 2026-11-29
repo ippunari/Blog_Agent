@@ -80,6 +80,12 @@ def main():
     for s in SECTIONS:
         if not any(h.startswith(s) for h in heads):
             errs.append(f"절 「## {s}」 없음")
+    if not any(h.startswith("원문 정리") for h in heads):
+        warns.append("절 「## 원문 정리」 없음 — 1차 출처마다 무엇을 어떤 순서로 말하는지 한국어 5~10줄 (D104: 초안은 S행 조각이 아니라 원문을 읽고 쓴다)")
+    else:
+        body = re.search(r"^## 원문 정리\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S).group(1)
+        if len(re.findall(r"^### ", body, re.M)) < 1 or len(body.strip()) < 150:
+            warns.append("「## 원문 정리」가 비었거나 짧음 — 출처마다 `### 출처 이름` + 5~10줄 (D104)")
     if not any(h.startswith("이미지 후보") for h in heads):
         warns.append("절 「## 이미지 후보」 없음 — 1차 출처의 화면·도해 후보(URL·페이지·내용·S번호·이용 조건), 없으면 「없음」 (D103)")
 

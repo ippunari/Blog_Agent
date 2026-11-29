@@ -313,7 +313,7 @@ def cta_parts(label, inner, inline, cta_map):
     return {"kicker": c["kicker"], "texts": texts, "btn": btn}
 
 
-IMG_OK = re.compile(r"^(CC0|Public domain|PD\b|CC BY(-SA)? \d(\.\d)?|編集部作成)", re.I)
+IMG_OK = re.compile(r"^(CC0|Public domain|PD\b|CC BY(-SA)? \d(\.\d)?|編集部作成|引用（著作権法32条）)", re.I)
 
 
 def figure(it, out_dir, n):
@@ -325,6 +325,12 @@ def figure(it, out_dir, n):
         svg = re.sub(r'id="([^"]+)"', lambda m: f'id="fig{n}-{m.group(1)}"', svg)
         svg = re.sub(r'aria-labelledby="([^"]+)"', lambda m: f'aria-labelledby="fig{n}-{m.group(1)}"', svg)
         return f'<figure class="cs-fig">{svg.strip()}<figcaption>{cap}</figcaption></figure>'
+    if it["kind"] == "official":   # D104 — 1차 출처 공식 화면, 32조 인용: 캡션에 발행처「페이지 제목」+ 링크
+        src = it.get("ghost_url") or it["src"]
+        cred = f'出典：<a href="{html.escape(it["page"])}">{html.escape(it["credit"])}「{html.escape(it["page_title"])}」</a>'
+        cap_ = cap if "出典" not in it["caption"] else cap.split("出典")[0].rstrip("。 　")
+        return (f'<figure class="cs-fig"><img alt="{html.escape(it["alt"])}" src="{html.escape(src)}" loading="lazy">'
+                f'<figcaption>{cap_} {cred}</figcaption></figure>')
     where = "Wikimedia Commons" if it["kind"] == "commons" else "米国政府の著作物"
     credit = (f'写真：<a href="{html.escape(it["page"])}">{html.escape(it["credit"])}</a> / '
               f'<a href="{html.escape(it.get("license_url", ""))}">{html.escape(it["license"])}</a>（{where}）')
@@ -533,7 +539,10 @@ def main():
     img_table = "| 번호 | 종류 | 넣은 곳 | 출처 · 라이선스 | 설명 | 판단 |\n|---|---|---|---|---|---|\n" + "\n".join(
         f"| {it['n']} | {it['kind']} | 섹션 {it['section']} | {it.get('page', '편집부 작성')} · {it['license']} | {it['caption']} | "
         f"{'남김(기본)' if it.get('keep', True) else '뺌'} |" for it in imgs) if imgs else "- 없음"
-    # D103: 조사 노트 「이미지 후보」(공식 화면 등) — 권리 승인 전에는 글에 넣지 않고 사람에게 보여 주기만
+    n_off = sum(1 for it in imgs_keep if it["kind"] == "official")
+    official_check = (f"\n- [ ] **공식 화면 이미지 {n_off}장** (D104): 1차 출처의 화면인지, 캡션에 출처(발행처「페이지 제목」·링크)가 보이는지, "
+                      "본문이 그 화면을 설명하는지(인용 — 본문이 주) 보고 남김/뺌") if n_off else ""
+    # D103·D104: 조사 노트 「이미지 후보」 — 글에 넣은 것 말고 남은 후보를 사람에게 보여 준다
     official = "- 없음"
     note_p = root / fm.get("research", "-")
     if note_p.is_file():
@@ -758,9 +767,9 @@ draft: {a.draft}
 - 빼려면 에이전트에게 「이미지 N 빼」 → find_images.py drop → 파일을 다시 만든다
 - 사진은 원본 사이트(Wikimedia 등)의 주소를 그대로 쓴다. Ghost API 연동 뒤에는 Ghost에 올려서 바꾼다
 
-## 4-3. 공식 화면 이미지 후보 (⚠ 대표 + 기술 보안팀 승인 전에는 글에 넣지 않는다, D55·D103)
+## 4-3. 노트의 공식 화면 이미지 후보 (D103·D104)
 {official}
-- 승인이 나면 인용(출처·페이지 링크 캡션)으로 넣을 수 있다 — 어떤 화면이 글 이해에 도움이 되는지 보는 용도
+- 글에 넣은 것은 4-2 표(종류 official). 더 넣거나 바꾸려면 「이미지 <slug> 공식 N 넣어」
 
 ## 5. ◆ 미리보기 확인 (사람)
 - [ ] 제목에 「{TRIAL_TITLE.strip()}」, 본문에 「{TRIAL_MARK}」 상자가 **없다** (있으면 발행하지 않는다, D79)
@@ -768,7 +777,7 @@ draft: {a.draft}
 - [ ] CTA 버튼이 열린다 — 글 끝·옆 칸
 - [ ] 대표 이미지가 보이고 잘리지 않는다
 - [ ] 휴대폰 화면 (Ghost 미리보기의 Mobile)에서 표·상자가 넘치지 않는다
-- [ ] 본문 이미지: 글과 맞는지, 출처 표기가 보이는지 — 이미지마다 남김/뺌 (4-2 표)
+- [ ] 본문 이미지: 글과 맞는지, 출처 표기가 보이는지 — 이미지마다 남김/뺌 (4-2 표){official_check}
 - [ ] 글 끝 SOURCES 링크가 열린다
 - [ ] 이메일 발송이 꺼져 있다 (Publish only)
 - 확인 뒤 발행·예약하고 에이전트에게: 「발행했어 {slug} <글 URL>」 (예약이면 「예약했어 {slug} <URL> <YYYY-MM-DD HH:MM>」)

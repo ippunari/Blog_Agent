@@ -5,13 +5,16 @@
   diagram  편집부가 노트 사실로 만든 그림 (SVG, 본문에 그대로 넣는다)
   commons  Wikimedia Commons — CC0·퍼블릭 도메인·CC BY·CC BY-SA만, 상표·초상 제한 표시가 없는 것
   usgov    미국 연방 기관 저작물 (17 U.S.C. §105, 퍼블릭 도메인) — 크레디트가 따로 붙은 사진은 제외
-쓰지 않는 것: 뉴스·블로그 사진, 이미지 검색 결과, 이용 조건을 모르는 이미지, 타사 로고, 화면 캡처·프레스킷(확인 전)
+  official 1차 출처(공식 발표·도움말)의 화면·도해 — 일본 저작권법 32조 「인용」 모양으로 (D104): 내려받아 그대로(가공 없음),
+           캡션에 「出典：<발행처>「<페이지 제목>」」, 본문이 그 화면을 설명. 사람이 ◆ Ghost 미리보기에서 남김/뺌
+쓰지 않는 것: 뉴스·블로그 사진, 이미지 검색 결과, 이용 조건을 모르는 이미지, 타사 로고, 1차 출처가 아닌 화면 캡처·프레스킷
 
 사용법:
   python3 -I find_images.py search "server room" [--n 8]                 # Commons 후보 (라이선스 걸러서)
   python3 -I find_images.py add-commons "File:XXX.jpg" <slug> --section 2 --alt "..." --caption "..."
   python3 -I find_images.py add-diagram <svg파일> <slug> --section 1 [--slot N] --alt "..." --caption "...（出典：…）"
   python3 -I find_images.py add-usgov <이미지URL> <slug> --page <실린 페이지 URL> --agency CISA --section 3 --alt "..." --caption "..."
+  python3 -I find_images.py add-official <이미지URL> <slug> --page <실린 페이지 URL> --publisher Anthropic --page-title "…" --section 3 [--slot N] --alt "..." --caption "..."
   python3 -I find_images.py list <slug>
   python3 -I find_images.py drop <slug> <번호>        # 사람이 「이미지 N 빼」라고 하면
 등록하면 publish/<slug>/images.json 에 쌓이고, build_publish.py가 섹션 직답 바로 아래에 넣는다
@@ -96,7 +99,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("search"); s.add_argument("q"); s.add_argument("--n", type=int, default=8)
-    for name in ("add-commons", "add-diagram", "add-usgov"):
+    for name in ("add-commons", "add-diagram", "add-usgov", "add-official"):
         x = sub.add_parser(name)
         x.add_argument("src"); x.add_argument("slug")
         x.add_argument("--section", type=int, required=True, help="몇 번째 본문 H2 아래에 (1부터)")
@@ -104,6 +107,9 @@ def main():
         x.add_argument("--slot", type=int, help="설계안 그림 자리 N번째 행 — 초안의 <!-- 그림 N --> 자리에 넣는다 (D97)")
         if name == "add-usgov":
             x.add_argument("--page", required=True); x.add_argument("--agency", required=True)
+        if name == "add-official":
+            x.add_argument("--page", required=True); x.add_argument("--publisher", required=True)
+            x.add_argument("--page-title", required=True)
     l = sub.add_parser("list"); l.add_argument("slug")
     d = sub.add_parser("drop"); d.add_argument("slug"); d.add_argument("n", type=int)
     ap.add_argument("--root", default=".")
@@ -163,6 +169,27 @@ def main():
             sys.exit(f"❌ {host}는 미국 연방 기관 목록에 없음 — 주 정부·민간 사이트는 퍼블릭 도메인이 아니다")
         items.append({**base, "kind": "usgov", "src": a.src, "page": a.page, "credit": a.agency,
                       "license": "Public domain (17 U.S.C. §105)", "license_url": "https://www.copyright.gov/title17/92chap1.html#105"})
+    elif a.cmd == "add-official":
+        if not a.src.startswith("https://") or not a.page.startswith("https://"):
+            sys.exit("❌ 이미지·페이지 주소는 https://")
+        ext = (Path(urlparse(a.src).path).suffix.lower() or ".png")
+        if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            sys.exit(f"❌ 이미지가 아님 ({ext})")
+        dst = root / "publish" / a.slug / "img" / f"official-{len(items) + 1}{ext}"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        r = subprocess.run(["curl", "-sSfL", "--max-time", "60", "--max-filesize", "15000000", "-A", UA, "-o", str(dst), a.src],
+                           capture_output=True, text=True)
+        if r.returncode != 0 or not dst.exists() or dst.stat().st_size < 1000:
+            sys.exit(f"❌ 내려받기 실패: {r.stderr.strip()[:200]}")
+        head = dst.read_bytes()[:12]
+        if not (head.startswith(b"\x89PNG") or head[:3] == b"\xff\xd8\xff" or head[:4] == b"RIFF" or head[:3] == b"GIF"):
+            dst.unlink()
+            sys.exit("❌ 받은 파일이 이미지가 아님")
+        # 크기만 줄인다 (가공 없음 — 32조 인용 모양): 긴 변 1600px, macOS sips
+        subprocess.run(["sips", "-Z", "1600", str(dst)], capture_output=True)
+        items.append({**base, "kind": "official", "src": f"img/{dst.name}", "remote": a.src, "page": a.page,
+                      "page_title": a.page_title.strip(), "credit": a.publisher.strip(),
+                      "license": "引用（著作権法32条）"})
     save(p, items)
     print(f"등록 {len(items)}번 — publish/{a.slug}/images.json")
 

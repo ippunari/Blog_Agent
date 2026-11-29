@@ -9,7 +9,7 @@
   GET  posts/<id>, posts/slug/<slug>, tags, users — 읽기 (필자 계정 찾기 포함)
   POST posts (status=draft)                     — 새 초안
   PUT  posts/<id> (status=draft, 지금도 draft일 때만) — 우리가 만든 초안 갱신
-  POST images/upload                            — 대표 이미지 (+ SNS용 JPEG 사본 → ghost_post.json hero_jpg_url, D76)
+  POST images/upload                            — 대표 이미지 (+ SNS용 JPEG 사본 → ghost_post.json hero_jpg_url, D76), 본문 공식 화면 이미지 (D104)
   발행·예약 상태, newsletter·email, 삭제, 다른 경로는 코드에 없다
 
 사용법:
@@ -135,6 +135,7 @@ def main():
         print(f"[dry-run] {'갱신 ' + rec['id'] if rec else '새 초안'} · status=draft · slug={a.slug}")
         print(f"  제목 {g['title']}\n  본문 {len(post['html']):,}자 (HTML 카드 2개)\n  태그 slug {g['tag_slugs']} (기존 태그만)")
         print(f"  대표 이미지 {hero.name if hero and hero.exists() else '없음'}")
+        print(f"  본문 공식 화면 이미지 {sorted(set(re.findall(r'src=\"img/(official-[^\"]+)\"', post['html'])))} (Ghost에 올려 주소를 바꾼다, D104)")
         print(f"  칸: {sorted(post)}")
         return
 
@@ -170,6 +171,18 @@ def main():
         code, data = gh.api("GET", f"posts/slug/{a.slug}/", "?fields=id,status")
         if code == "200":
             sys.exit(f"❌ slug {a.slug} 글이 Ghost에 이미 있음 ({data['posts'][0]['status']}) — 우리 기록이 없어 덮어쓰지 않는다. 사람에게 묻는다")
+
+    # 본문 공식 화면 이미지 (D104): card2의 src="img/official-N.png"를 Ghost에 올린 주소로 바꾼다
+    for name in sorted(set(re.findall(r'src="img/(official-[^"]+)"', post["html"]))):
+        f = d / "img" / name
+        if not f.exists():
+            sys.exit(f"❌ 본문 이미지 파일 없음: {f}")
+        code, data = gh.api("POST", "images/upload/", file=f)
+        if code not in ("200", "201"):
+            sys.exit(f"❌ 본문 이미지 올리기 실패 ({code}) {err_msg(data)}")
+        post["html"] = post["html"].replace(f'src="img/{name}"', f'src="{data["images"][0]["url"]}"')
+    if 'src="img/' in post["html"]:
+        sys.exit("❌ 본문에 올리지 않은 로컬 이미지(img/…)가 남음")
 
     hero_jpg_url = rec.get("hero_jpg_url", "")
     if hero and hero.exists():

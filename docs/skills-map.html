@@ -238,7 +238,7 @@ th{background:var(--code);font-size:13px}
 <!-- 4 research -->
 <div class="card" id="research">
   <div class="card-head"><span class="n">4</span><h3>blog-research — 조사</h3><code>/blog-research [slug]</code> · <code>실습 끝났어 &lt;slug&gt;</code></div>
-  <p>1차 출처까지 찾아가 원문을 저장하고, 사실마다 원문 문장·등급·확인일을 붙인 조사 노트를 만든다. 상위 글 분량은 모든 글(속보는 상한 참고용, D58·D69), 일반 글은 경쟁 글·차별 포인트, AI 실습 글은 직접 써 본 결과까지. 사건어가 메인에 없는 속보는 사건어로도 검색해 일본어 해설 유무를 적는다 (D93). 1차 출처의 화면·도해는 「이미지 후보」로 모으기만 한다 — 글에 넣는 것은 권리 승인 뒤 (D103).</p>
+  <p>1차 출처까지 찾아가 원문을 저장하고, 사실마다 원문 문장·등급·확인일을 붙인 조사 노트를 만든다. 상위 글 분량은 모든 글(속보는 상한 참고용, D58·D69), 일반 글은 경쟁 글·차별 포인트, AI 실습 글은 직접 써 본 결과까지. 사건어가 메인에 없는 속보는 사건어로도 검색해 일본어 해설 유무를 적는다 (D93). 1차 출처의 화면·도해는 「이미지 후보」로 모은다 — 설계가 고르면 발행 단계가 글에 넣고 사람이 미리보기에서 확인 (D103·D104). <b>가져온 페이지 사본은 <code>research/sources/&lt;slug&gt;/</code>에 남기고, 노트 「원문 정리」에 출처마다 무엇을 어떤 순서로 말하는지 적는다</b> — 설계·초안이 원문을 읽고 쓴다 (D104).</p>
   <div class="io">
     <div><h4>입력</h4><ul>
       <li><code>briefs/&lt;slug&gt;.md</code> (<span class="tag t-status">조사 대기</span>·<span class="tag t-status">기존 글 업데이트</span>)</li>
@@ -248,7 +248,7 @@ th{background:var(--code);font-size:13px}
       <li>「실습 끝났어」: Drive 실습 문서에 팀원이 적은 결과</li>
     </ul></div>
     <div><h4>출력</h4><ul>
-      <li><code>research/&lt;slug&gt;.md</code> — 요약·핵심 사실표(S1…)·수치표·경쟁 글·차별 포인트·상위 글 분량·직접 써 본 결과</li>
+      <li><code>research/&lt;slug&gt;.md</code> — 요약·<b>원문 정리</b>(D104)·핵심 사실표(S1…)·수치표·경쟁 글·차별 포인트·상위 글 분량·직접 써 본 결과</li>
       <li>카드: <code>research:</code> 줄, 속보는 확인한 <b>1차 출처</b> 공표 시각으로 <code>deadline</code> (<code>blog-topic/deadline.py</code>, 업무 시간 기준 D88 · 날짜만이면 확인된 가장 늦은 시각 D94)</li>
       <li>사람 실습: <code>03_Blog/trials</code> 실습 문서, 카드 <code>trial_doc</code>·<code>trial_due</code> (기한 = +1주 17:00)</li>
     </ul></div>
@@ -259,7 +259,8 @@ th{background:var(--code);font-size:13px}
     <dt>스크립트</dt><dd><ul>
       <li><code>fetch_page.py</code> 페이지를 본문 텍스트 + 링크 목록으로 저장 (원문 문장의 증거, 다른 스킬도 씀). PDF는 pdftotext, 없으면 <code>pypdf</code> (<code>pip3 install pypdf</code>)</li>
       <li><code>body_chars.py</code> 경쟁 글 본문 글자 수·중앙값 (D47)</li>
-      <li><code>check_research.py</code> 원문 문장이 저장한 페이지에 실제로 있는지·등급·날짜·URL 점검</li>
+      <li><code>check_research.py</code> 원문 문장이 저장한 페이지에 실제로 있는지·등급·날짜·URL 점검, 「원문 정리」·「이미지 후보」 절 경고 (D103·D104)</li>
+      <li>페이지 사본 <code>research/sources/&lt;slug&gt;/</code> (로컬, git 제외 — D104)</li>
       <li><code>export_trial.py</code> 사람 실습 문서 md 만들기 / <code>drive_folders.json</code> trials 폴더 ID</li>
     </ul></dd>
     <dt>규칙</dt><dd><code>rules/blog-research.md</code> (근거 기준·1차 출처 순서·범위·실습·노트 형식)</dd>
@@ -273,7 +274,7 @@ th{background:var(--code);font-size:13px}
 <!-- 5 outline -->
 <div class="card" id="outline">
   <div class="card-head"><span class="n">5</span><h3>blog-outline — 설계</h3><code>/blog-outline [slug]</code></div>
-  <p>카드와 조사 노트로 글의 설계도를 만든다: 제목 후보 3개(추천 1)·메타·검색 화면(AI 개요·関連する質問, D95)·검색 의도·훅·도입부·질문형 H2 목차(직답·쓸 사실·형식·분량)·차별 포인트·그림 자리(D96)·FAQ·CTA·내부 링크·역링크·태그·SNS 포인트·갱신 조건. 「〜とは」 검색어가 있으면 정의 H2를 먼저, 리드·案内·첫 H2 역할을 나누고, 머리 문장에 제공 조건(ベータ)을 넣지 않는다 (D103).</p>
+  <p>카드와 조사 노트로 글의 설계도를 만든다: 제목 후보 3개(추천 1)·메타·검색 화면(AI 개요·関連する質問, D95)·검색 의도·훅·도입부·질문형 H2 목차(직답·쓸 사실·형식·분량)·차별 포인트·그림 자리(D96)·FAQ·CTA·내부 링크·역링크·태그·SNS 포인트·갱신 조건. 「〜とは」 검색어가 있으면 정의 H2를 먼저, 머리 문장에 제공 조건(ベータ)을 넣지 않는다 (D103). <b>리드 = 글 전체 요약, 3行まとめ = 핵심 결론 3개, 案内 = 어떻게 읽으면 되는지 자연스러운 말</b> — 노트 「원문 정리」에서 잡는다. 그림 자리는 공식 화면 먼저 (D104).</p>
   <div class="io">
     <div><h4>입력</h4><ul>
       <li><code>briefs/&lt;slug&gt;.md</code> (<span class="tag t-status">설계 대기</span>)</li>
@@ -310,7 +311,7 @@ th{background:var(--code);font-size:13px}
 <!-- 6 draft -->
 <div class="card" id="draft">
   <div class="card-head"><span class="n">6</span><h3>blog-draft — 초안</h3><code>/blog-draft [slug]</code></div>
-  <p>설계안의 H2·직답·CTA·내부 링크를 그대로 따라 ヒカリちゃん 목소리로 일본어 본문을 쓴다. <b>번역하지 않고 설명부터</b> 쓰고, 숫자·날짜·이름·범위·조건이 든 사실 문장에만 <code>[S번호]</code> (D103). 끝에 처음 읽는 사람 검토(서브 에이전트, <code>reader_check.md</code>), 첫 등장 용어는 사이트 용어집 괄호 풀이. 설계안 그림 자리마다 그림이 뒷받침하는 블록 위에 <code>&lt;!-- 그림 N --&gt;</code> (D97).</p>
+  <p>설계안의 H2·직답·CTA·내부 링크를 그대로 따라 ヒカリちゃん 목소리로 일본어 본문을 쓴다. <b>노트 「원문 정리」와 1차 출처 사본을 읽고 이야기처럼 이어</b> 쓰고(D104 — S행을 한 문장씩 잇지 않는다), 리드는 글 전체 요약·3行まとめ는 핵심 결론 3개, <b>번역하지 않고 설명부터</b> 쓰고, 숫자·날짜·이름·범위·조건이 든 사실 문장에만 <code>[S번호]</code> (D103). 끝에 처음 읽는 사람 검토(서브 에이전트, <code>reader_check.md</code>), 첫 등장 용어는 사이트 용어집 괄호 풀이. 설계안 그림 자리마다 그림이 뒷받침하는 블록 위에 <code>&lt;!-- 그림 N --&gt;</code> (D97).</p>
   <div class="io">
     <div><h4>입력</h4><ul>
       <li><code>briefs/&lt;slug&gt;.md</code> (<span class="tag t-status">초안 대기</span>)</li>
@@ -438,7 +439,7 @@ th{background:var(--code);font-size:13px}
       <li><code>build_publish.py</code> 초안 → HTML 카드 2개·미리보기·ghost.md·ghost.json (<code>[S]</code> 삭제, <code>:::</code> 상자 → 템플릿, <code>hta-top</code> 보드, FAQ JSON-LD, <code>--check-links</code>)</li>
       <li><code>make_hero_ai.py</code> 대표 이미지 후보 — 초안 요약(제목·3行まとめ·H2)을 프롬프트에, 기본 Codex(ChatGPT 구독) / <code>--engine api</code></li>
       <li><code>make_hero.py</code> → 1800×945 WebP 200KB 이하 + 사이트 표시 미리보기(21:9 위·왼쪽 기준·카드 겹침)</li>
-      <li><code>find_images.py</code> 본문 이미지 (편집부 그림·미국 연방 PD·Commons CC). 그림 자리 N번째는 <code>--slot N</code> → 초안 <code>&lt;!-- 그림 N --&gt;</code> 자리에 (D97)</li>
+      <li><code>find_images.py</code> 본문 이미지 (<b>공식 화면 <code>add-official</code></b> — 32조 인용 모양, 내려받아 ghost_upload가 Ghost에 올림, D104 · 편집부 그림·미국 연방 PD·Commons CC). 그림 자리 N번째는 <code>--slot N</code> → 초안 <code>&lt;!-- 그림 N --&gt;</code> 자리에 (D97)</li>
       <li><code>ghost_upload.py</code> Ghost <b>초안만</b> 만들기·갱신 (발행·예약·이메일·삭제 요청은 막음, <code>--dry-run</code>)</li>
       <li><code>after_publish.py</code> URL·공개 글 점검(<code>[실습 필요]</code>·「◆ 실습 필요」가 남으면 오류, D79)·역링크·카드 완료·done 이동 (<code>--scheduled</code>, <code>--verify-live</code>)</li>
     </ul></dd>

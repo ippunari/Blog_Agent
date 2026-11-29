@@ -25,16 +25,17 @@ argument-hint: "[slug | briefs/<slug>.md]"
 - 인자 없음 → `briefs/*.md`(하위 폴더 제외)에서 `status: 조사 대기` 또는 `기존 글 업데이트`인 카드 중: ① 속보 먼저, 마감이 가까운 순 ② 일반은 `selected_at` 순. 시작 전에 어떤 카드인지 한 줄로 알린다
 - `research/<slug>.md`가 이미 있으면 덮어쓰기 전에 사람에게 묻는다. **단 카드에 `converted_from: 속보`가 있으면 묻지 않고** 그 노트에 일반 범위(3장 「일반(깊이)」: 상위 10개 유형·경쟁 글·차별 포인트·상위 글 분량)만 보충한다 — 마감 지난 속보를 깊이 있는 글로 돌린 카드 (D34, D79). `research/done/`·`research/dropped/`의 노트는 끝난 주제다 — 대상이 아니다
 - 카드 머리·「주의」 메모·출처 목록을 읽고, `candidate:`의 candidates 파일에서 그 후보(Cxx) 항목만 읽는다
-- 스크래치패드 경로를 `$SP`로 둔다. `$SP/pages/`는 이번 조사 전용(이전 조사의 것이 있으면 `$SP/pages-<slug>/`로 따로). `$SP/research_search_urls.txt`는 빈 파일로 시작
+- 스크래치패드 경로를 `$SP`로 둔다. `$SP/research_search_urls.txt`는 빈 파일로 시작
+- **가져온 페이지 사본은 `research/sources/<slug>/`** 에 둔다 (`$PG`로 부른다) — 초안이 원문을 읽고 쓴다 (D104). 로컬에만(.gitignore), 글에 옮기지 않는다 (철칙 5)
 - 시작 시각을 `started_at`으로 적어 둔다 (JST, `date`)
 
 ## 2. 1차 출처 찾기
 순서: **기사 속 원문 링크 → 공식 뉴스룸·블로그·문서 → 정부·기관 → 공식 논문·저장소**
 1. 카드의 원문 URL·1차 출처·일본어 보도·참고 링크를 가져온다:
    ```bash
-   python3 -I .claude/skills/blog-research/fetch_page.py --out-dir "$SP/pages" URL [URL ...]
+   python3 -I .claude/skills/blog-research/fetch_page.py --out-dir "$PG" URL [URL ...]
    ```
-   - 결과: `$SP/pages/NN.txt`(머리 4줄 + 본문 + 끝에 `=== LINKS` 링크 목록), `index.json`
+   - 결과: `$PG/NN.txt`(머리 4줄 + 본문 + 끝에 `=== LINKS` 링크 목록), `index.json`
    - 페이지는 길다. **`grep -n`으로 필요한 줄만** 읽는다 (예: 제목·날짜·버전·CVE·「公開日」). LINKS에서 공식 링크를 찾는다: `sed -n '/=== LINKS/,$p' NN.txt | grep -i 키워드`
    - PDF는 pdftotext가 없으면 pypdf로 글자를 뽑는다(`pip3 install pypdf`, 2026-11-28). 본문에 `--- p.N` 쪽 표시가 붙는다. 그래프·표 속 숫자는 글자로 깨지기 쉬우니 문장으로 적힌 숫자만 근거로 쓴다
    - 「본문이 매우 짧음」 경고는 JS 페이지·차단이다. 같은 내용의 다른 공식 페이지(뉴스 아카이브·ChangeLog·RSS 등)를 찾는다
@@ -88,13 +89,17 @@ type: (카드의 글 종류)
 trial: 에이전트 | 사람 | 없음
 started_at: 2026-11-20T14:05+09:00
 finished_at: 2026-11-20T14:20+09:00
-pages: (가져온 페이지 수. 원문은 스크래치패드에만 — 재확인은 URL로)
+pages: (가져온 페이지 수. 사본은 research/sources/<slug>/ — 로컬)
 ---
 
 # 조사 노트: (가제목)
 
 ## 요약 (한국어)
 - 핵심 3~5줄. 출처끼리 다른 점, 독자가 오해하기 쉬운 점
+
+## 원문 정리   ← D104: 1차 출처마다 그 글이 무엇을 어떤 순서로 말하는지 (설계의 리드 요약·3行まとめ·H2 흐름, 초안의 섹션 설명이 여기서 나온다)
+### (출처 이름) — (URL) · 사본 research/sources/<slug>/NN.txt
+- 한국어 5~10줄: 누구를 위한 글인지 → 무엇을 말하는지(순서대로) → 가장 강조하는 것. 사실은 S번호로, 문장을 옮기지 않는다
 
 ## 대표 한마디 (원문)
 - (카드 rep_comment 한국어 그대로 | 없음)
@@ -117,9 +122,10 @@ pages: (가져온 페이지 수. 원문은 스크래치패드에만 — 재확�
 - 기준 유형: 해설·가이드
 - 중앙값: 5200자
 ## 짧은 인용 후보
-## 이미지 후보   ← 1차 출처 페이지의 화면·도해 중 독자 이해를 돕는 것 (D103)
-| 이미지 URL | 실린 페이지 | 무엇을 보여 주나 (일본어 화면인지) | S번호 | 이용 조건·프레스 정책 |
-- 없으면 「없음」. 내려받지 않는다·글에 넣지 않는다 — 대표 + 기술 보안팀 승인 전 (D55). 일본어판 페이지가 있으면 그쪽 이미지를 먼저
+## 이미지 후보   ← 1차 출처 페이지의 화면·도해 중 독자 이해를 돕는 것 (D103·D104)
+| 번호 | 이미지 URL | 실린 페이지 | 무엇을 보여 주나 (일본어 화면인지) | S번호·섹션 | 이용 조건·프레스 정책 |
+- 이미지 URL은 사본의 `=== LINKS`·HTML(`<img src`)에서 찾는다. 없으면 「없음」. 일본어판 페이지가 있으면 그쪽 이미지를 먼저
+- 설계가 그림 자리로 고르면 blog-publish가 `find_images.py add-official`로 글에 넣고, 사람이 ◆ Ghost 미리보기에서 남김/뺌 (2026-11-29 사용자 「승인되지 않아도 넣어」)
 ## 아직 확인하지 못한 사항
 ## 직접 써 본 결과
 ## 다른 사람의 검증
@@ -134,7 +140,7 @@ pages: (가져온 페이지 수. 원문은 스크래치패드에만 — 재확�
 ## 7. 점검
 ```bash
 python3 -I .claude/skills/blog-research/check_research.py research/<slug>.md \
-  --pages "$SP/pages" --search-urls "$SP/research_search_urls.txt"
+  --pages "$PG" --search-urls "$SP/research_search_urls.txt"
 ```
 - 「통과」까지 고친다. 원문 문장 오류는 페이지에서 다시 그대로 옮긴다 (문장을 고쳐서 맞추지 않는다). 경고는 읽고 필요하면 고친다
 

@@ -481,8 +481,13 @@ def main():
         no, kind_, what, facts = r[:4]
         if no not in toc_nos:
             E(f"그림 자리 섹션 「{no}」이 목차에 없음")
-        if not ("편집부 그림" in kind_ or "사진" in kind_):
-            E(f"그림 자리 {no} 종류 「{kind_}」 — 「편집부 그림 — …」 또는 「사진 — …」 (D96)")
+        if not ("편집부 그림" in kind_ or "사진" in kind_ or "공식 화면" in kind_):
+            E(f"그림 자리 {no} 종류 「{kind_}」 — 「공식 화면 — 후보 N」·「편집부 그림 — …」·「사진 — …」 (D96·D104)")
+        if "공식 화면" in kind_:   # D104 — 노트 「이미지 후보」의 번호여야 한다
+            m_ = re.search(r"후보\s*(\d+)", kind_)
+            cand = re.search(r"^## 이미지 후보\s*\n(.*?)(?=^## |\Z)", note, re.M | re.S) if note else None
+            if not m_ or not cand or not re.search(rf"^\|\s*{m_.group(1)}\s*\|", cand.group(1), re.M):
+                E(f"그림 자리 {no} 「{kind_}」 — 노트 「## 이미지 후보」 표에 그 번호가 없음 (D104)")
         ids = set(S_RE.findall(facts))
         if "편집부 그림" in kind_ and not ids:
             E(f"그림 자리 {no} 편집부 그림에 쓸 사실 S번호가 없음 — 노트 사실로만 그린다 (철칙 4, D96)")

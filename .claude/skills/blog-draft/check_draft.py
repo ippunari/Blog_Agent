@@ -65,7 +65,9 @@ NOT_JARGON = {"Critical", "High", "Medium", "Moderate", "Low", "UTC", "JST", "UR
 PLACE_KATA = {"アメリカ", "イギリス", "ドイツ", "フランス", "カナダ", "オーストラリア", "インド", "ロシア", "ヨーロッパ", "アジア",
               "シンガポール", "ブラジル", "イタリア", "スペイン", "オランダ", "スイス", "アフリカ"}
 TERM_CAP = {"속보": 3, "일반": 6}
-DEICTIC = re.compile(r"^(この|その|あの|上の|下の|次の表|これは|それは|これら|そこで|こちら)")
+# D104: 「この3段階の権限は」처럼 구체 명사가 붙은 이음은 자연스러운 일본어라 넘기고, 가리키는 말만 덩그러니 있는 시작만 본다
+DEICTIC = re.compile(r"^(?:(?:この|その|あの)(?:機能|記事|方法|仕組み|点|こと|ため|よう|場合|件|中|後|前)?(?:は|が|を|に|で|も|、)|上の|下の|次の表|これは|それは|これら|そこで|こちら)")
+EXCUSE = re.compile(r"(まだ)?試(して|せて)い(ない|ません)|写真は(あり|載せ|載って)|画面(の写真)?は(載せ|ありません)|確かめられていないため|お見せできません")
 WARN_WORDS = re.compile(r"攻撃|悪用|漏えい|漏洩|被害|乗っ取|侵入|不正アクセス")
 ACTION_WORDS = re.compile(r"確かめ|確認|更新|相談|設定|変更|対策|見直|聞い|聞き|チェック|バックアップ|切り替え|移行|止め")
 COMMON_KATA = {"ホームページ", "サーバー", "レンタルサーバー", "メール", "パスワード", "セキュリティ", "サポート", "バージョン",
@@ -399,15 +401,10 @@ def main():
         for ek in [x.strip() for x in f["event_keywords"].split("/") if x.strip() and x.strip() != "-"]:
             if not has_kw(head, ek):
                 E(f"첫 문단 200자 안에 사건 검색어 「{ek}」가 없음 (속보)")
-    # --- 훅은 리드 첫 1~2문장에 (rules/blog-draft.md, D53)
-    hook_txt = " ".join(osec.get("훅", []))
-    hook_s = set(S_RE.findall(hook_txt))
+    # --- 리드 = 글 전체 요약 (D104 — D53의 「훅 S번호가 리드 앞 2문장」 오류를 바꿈)
     lead_sents = [x.strip() for x in re.findall(r"[^。]*。(?:\s*\[S\d+\])*", lead) if x.strip()]
-    if hook_s and lead_p:
-        first2 = set(S_RE.findall(" ".join(lead_sents[:2])))
-        if not hook_s & first2:
-            E(f"리드 첫 1~2문장에 설계안 「훅」이 없음 (훅 근거 {', '.join(sorted(hook_s))} 중 하나가 리드 앞 2문장에) — "
-              "사실 나열이 아니라 독자가 멈춰 읽을 문장으로 시작 (D53)")
+    if lead_p and len(lead_sents) < 2:
+        W("리드가 한 문장뿐 — 리드는 글 전체를 한 문단으로 요약한다 (무엇인지 → 무엇이 바뀌었나 → 이 글이 알려 주는 것, D104)")
 
     # --- 서브 키워드 퍼뜨리기 (common.md 6장 키워드 배치, D53)
     main_toks = {norm(t) for t in f["main_keyword"].split()}
@@ -440,19 +437,10 @@ def main():
     if subs and not any_meta:
         W("메타 설명에 서브 키워드 핵심어가 하나도 없음 (D53)")
 
-    # --- 리드와 3行まとめ가 같은 말을 되풀이하지 않게 (D53)
+    # (D104: 「3行まとめ는 리드와 겹치지 않게」 경고 없앰 — 3行まとめ = 글 전체의 핵심 결론 3개, 리드와 말이 겹쳐도 된다)
     def bigr(x):
         x = re.sub(r"\[S\d+\]|\s|[、。・（）「」]", "", x)
         return {x[i:i + 2] for i in range(len(x) - 1)}
-    for b_ in boxes:
-        if b_["type"] == "box" and "3行まとめ" in b_["label"]:
-            for it in b_["lines"]:
-                ib = bigr(re.sub(r"^\s*\d+\.\s*", "", it))
-                for ls in lead_sents:
-                    lb = bigr(ls)
-                    if ib and lb and len(ib & lb) / min(len(ib), len(lb)) > 0.6:
-                        W(f"3行まとめ 「{it.strip()[:25]}…」가 리드 「{ls.strip()[:25]}…」와 거의 같은 말 — "
-                          "3行まとめ는 리드에 없는 판단 기준·할 일로 (D53)")
 
     # --- D103: 처음 읽는 사람이 알 수 있게 (경고만)
     def overlap(a_, b_):
@@ -473,7 +461,7 @@ def main():
     for ls in lead_sents:
         for g in guide_s:
             if overlap(ls, g) > 0.6:
-                W(f"案内 「{plain(g)[:25]}…」가 리드 「{plain(ls)[:25]}…」와 거의 같은 말 — 案内는 이 글을 읽는 순서·약속만 (D103)")
+                W(f"案内 「{plain(g)[:25]}…」가 리드 「{plain(ls)[:25]}…」와 거의 같은 말 — 案内는 이 글을 어떻게 읽으면 되는지 자연스러운 말로 (D103, D104)")
         for t_ in first_sec:
             if overlap(ls, t_) > 0.6:
                 W(f"첫 섹션 「{plain(t_)[:25]}…」가 리드 「{plain(ls)[:25]}…」와 거의 같은 말 — 첫 H2는 리드보다 자세한 내용으로 시작 (D103)")
@@ -785,6 +773,10 @@ def main():
             alarm.append(f"{i+1+OFF}행 「{p_[:16]}…」")
     if deictic:
         W(f"앞 문단에 기대는 시작 {len(deictic)}개 — 주어를 다시 쓴다 (AI 인용): " + " / ".join(deictic[:5]))
+    excuse = [f"{i+1+OFF}행 「{plain(l)[:20]}…」" for i, l in body_lines if EXCUSE.search(plain(l)) and not in_box[i]] + \
+             [f"{b_['label']} 「{plain(x)[:20]}…」" for b_ in boxes for x in b_["lines"] if EXCUSE.search(plain(x))]
+    if excuse:
+        W(f"글이 못 한 것을 밝히는 변명 {len(excuse)}개 — 쓰지 않는다 (voice-hikari.md 5장, D104): " + " / ".join(excuse[:5]))
     if alarm:
         W(f"대책 없는 경고 문단 {len(alarm)}개 — 같은 문단에 할 일을 붙인다: " + " / ".join(alarm[:5]))
 
