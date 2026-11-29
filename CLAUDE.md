@@ -5,7 +5,7 @@
 @BlogAgent.md
 
 ## 규칙의 원본
-- 모든 규칙의 원본은 `rules/` 폴더다
+- 모든 규칙의 원본은 `rules/` 폴더다. 단 **일본어 문장 자체의 규칙**(자연스러운 일본어)은 `.claude/skills/natural-ja/`가 원본이고, 이 프로젝트 표기는 `natural-ja.local.md` (D107 — 팀·다른 프로젝트와 나눠 쓰는 스킬)
 - 스킬을 만들거나 실행할 때는 **`rules/common.md`와 해당 단계의 `rules/blog-xxx.md`를 먼저 읽는다**
 - 규칙끼리 충돌하면 사람에게 묻는다. 임의로 정하지 않는다
 - 규칙을 바꾸기 전에 `decisions.md`에서 그 규칙을 정한 이유를 확인한다

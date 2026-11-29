@@ -467,9 +467,10 @@ def main():
             lead.append(f"<p>{inline(d)}</p>")
         elif kind == "box" and d[0] == "box" and d[1] == "3行まとめ":
             items = [re.sub(r"^\d+\.\s*", "", l) for kk, dd in d[2] if kk == "ol" for l in dd]
-            if len(items) != 3:
-                E(f"3行まとめ가 {len(items)}줄 (3줄)")
-            key = ('<div class="cs-key"><b>3行まとめ</b><ol>' +
+            if not 2 <= len(items) <= 3:
+                E(f"3行まとめ가 {len(items)}줄 (2~3줄, D108)")
+            # D108: 결론 수만큼 2~3줄 — 상자 제목은 줄 수대로 (「2行まとめ」「3行まとめ」)
+            key = (f'<div class="cs-key"><b>{len(items)}行まとめ</b><ol>' +
                    "".join(f"<li>{inline(x)}</li>" for x in items) + "</ol></div>")
         elif kind == "box" and d[0] == "box":
             items = [l[2:] for kk, dd in d[2] if kk == "ul" for l in dd]

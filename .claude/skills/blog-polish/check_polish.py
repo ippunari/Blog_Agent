@@ -37,67 +37,20 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "blog-draft"))
 sys.path.insert(0, str(HERE.parent / "blog-outline"))
+sys.path.insert(0, str(HERE.parent / "natural-ja"))
 from check_outline import front, sections, width, has_kw  # noqa: E402
 from check_draft import split_draft, sentences, strip_tags, plain, TAG_RE  # noqa: E402
+import check_ja  # noqa: E402  (D107 자연스러운 일본어 점검)
 
 JST = timezone(timedelta(hours=9))
 INVISIBLE = re.compile("[ ­᠎​-‏  ‪-‮⁠-⁤﻿︀-️"
                        "\U000e0000-\U000e007f]")
 FRIENDLY_END = re.compile(r"(ね|よ|よね|ですよ|わ)。$")
-AI_PHRASES = ["と言っても過言ではありません", "と言っても過言では", "が不可欠です", "が求められます", "多岐にわたる", "徹底解説",
-              "いかがでしたか", "について解説します", "をご紹介します", "をご紹介していきます", "見ていきましょう"]
-AI_PATTERNS = [(re.compile(r"まず(は)?.{0,25}から始め(て(み)?)?ましょう"), "「まず〜から始めましょう」 상투 결말 (7-5)"),
-               # 번역투 (voice-hikari.md 7-2-2, D56) — 말한 쪽을 숨기는 보고 동사 수동, require 직역
-               (re.compile(r"(説明|指摘|予告|発表|報告|言及|推奨)され(て(い)?)?(ました|ます|た|る|ている|ていました)"),
-                "번역투 — 「〜と説明されました」처럼 누가 말했는지 숨긴 수동. 「〇〇は〜と説明していました」 (7-2-2)"),
-               (re.compile(r"が条件(だ|です|と|に|で)"), "번역투 — 「〜が条件だ」(require 직역). 「〜のときだけ影響します」 (7-2-2)"),
-               (re.compile(r"一般的でない構成|一般的ではない構成"), "번역투 — 「一般的でない構成」(uncommon setups). 「あまり使われない構成」 (7-2-2)"),
-               (re.compile(r"には[^。]{0,25}(条件|もの)が必要(です|とされ)"), "번역투 — 「〜には条件が必要です」(require 직역). 「〜できるのは〜がそろった場合です」 (7-2-2, D57)"),
-               (re.compile(r"最初から(使う|使われ|無効|有効|入って)"), "default 직역 「最初から〜」 → 「初期設定で〜」 (7-2-3, D57)"),
-               # 해야 할 일을 흐리는 말 (voice-hikari.md 7-4-2, D52)
-               (re.compile(r"(の|こと)が基本(です|になります|となります)|(対応|対策|対処)の基本は"),
-                "해야 할 일을 「基本」으로 흐림 → 「〜する必要があります」 (출처가 하라고 한 대책일 때, 7-4-2)")]
-JUDGE = [(re.compile(r"を行(う|い|っ|わ|え)"), "「〜を行う」 → 「〜する」로 쓸 수 있는지"),
-         (re.compile(r"(?<!す)ることが(可能|でき)"), "「〜ることが可能です / できます」 → 「〜られます / できます」"),
-         (re.compile(r"において"), "「〜において」 → 「〜で」"),
-         (re.compile(r"(?<!によると)とされています|とされていました"), "「〜とされています」 — 누가? 출처를 주어로 (「〇〇によると」)"),
-         (re.compile(r"実施|把握|留意"), "관청 말투 (実施→行う / 把握→確かめる / 留意→気をつける)"),
-         (re.compile(r"ないわけでは(ない|ありません)"), "이중 부정"),
-         (re.compile(r"(推奨|要求|期待)されます"), "수동태 — 능동으로 (「〜しましょう」)"),
-         (re.compile(r"させていただ"), "경어 과잉 「させていただく」"),
-         (re.compile(r"[一-龯ァ-ヶー」）A-Za-z0-9]は[、「（A-Za-z0-9一-龯ぁ-んァ-ヶ][^。]*?[一-龯ァ-ヶー」）A-Za-z0-9]は[、\s]"), "「〜は、〜は、」 は가 두 번 — 하나를 「〜が」「〜について」로 바꾸거나 두 문장으로 (7-2-3)"),
-         (re.compile(r"(?<!と)としています|としていました"), "문서 말투 「〜としています」 — 「〜と書かれています」「〜と説明しています」 (7-2-2, D57)"),
-         (re.compile(r"(?<!その)ときだけ|のときに限り"), "조건은 「〜場合」가 자연스럽다 (「〜場合に限られます」「〜場合だけです」) (7-2-3)"),
-         # D102: 기본값은 「初期設定」 하나로 / 영어 동사를 그대로 옮긴 꼴 (valid for · count toward · has)
-         (re.compile(r"初めの状態|初めは(無効|有効|オフ|オン|組織)|初めから(無効|有効)"), "기본값은 「初期設定」 (「初期設定では無効です」) — 「初めの状態」「初めは」로 흩어 쓰지 않는다 (7-2-3, D102)"),
-         (re.compile(r"だけに有効|(版|バージョン)に有効|に数えられ(ます|る|ません)|アイコンを持(ち|つ)"), "번역투 (valid for / count toward / has) → 「〜限り」「〜に含まれます」「アイコンがつき」 (7-2-2, D102)"),
-         # D106: 검색어를 띄어 쓴 모양 그대로 / 명사 + 化 + ができる / 질문 꼴과 명사가 섞인 나열 — 본문과 메타 설명
-         *(NATURAL := [
-             (re.compile(r"[A-Za-z0-9][A-Za-z0-9.+#-]*[ 　]+[ぁ-んァ-ヶ一-龯]"),
-              "띄어 쓴 검색 모양(「Claude アーティファクト」「PHP 脆弱性」 등)이 문장에 그대로 — 일본어 문장엔 띄어쓰기가 없다. 낱말로 풀어 쓴다(키워드 점검은 낱말별), 앞 문장에 나온 이름은 다시 붙이지 않는다 (7-5-2, D106)"),
-             (re.compile(r"化ができ(る|ます|ません|るよう)"), "「〜化ができる」 → 「〜にできる」「〜化できる」 (7-2-2, D106)"),
-             (re.compile(r"とは何か、[^。]*、[^。]*(を|について)[^。]{0,30}(説明|解説|紹介|まとめ)"),
-              "「〜とは何か、〜、〜を説明」 질문 꼴과 명사가 섞인 나열 — 같은 꼴로 맞추거나 「〜の基本から、〜、〜までを」 (7-5-2, D106)")]),
-         (re.compile(r"とよいでしょう|が望ましい(です)?|(?<!が)基本です"), "해야 할 일이면 「〜する必要があります」, 선택이면 「〜がおすすめです」 (7-4-2)")]
-OK_END = set("すんうたるだかぬねよ")  # です·ます·ません·でしょう·ました·ある… 로 끝나면 体言止め 아님
-# 「い」로 끝나는 말: 형용사·ない·たい·ください는 괜찮고, 「違い」「扱い」 같은 명사는 体言止め
-I_OK = re.compile(r"(な|た|し|さ|く|す|か|ご|る|ら|き|よ|い|ぽ|ど|高|多|早|速|安|低|遅|広|狭|近|遠|強|弱|古|深|浅|重|軽|長|短|若|痛|辛|甘|細|太|丸|黒|白|赤|青|良|悪|怖|鋭|厚|薄|固|硬|暗|明|温|寒|暑|熱|冷|緩|淡|濃|醜|美|偉|幼|賢|鈍)い$")
+# 문장 패턴(번역문·AI 문투·관청 말투 등)은 natural-ja 스킬의 check_ja.py로 옮겼다 (D107)
 QUOTE = re.compile(r"「[^「」]*」|『[^『』]*』")
-# D78: 흐린 말 — 글 전체에서 2회 넘으면 경고 (「」 안 인용 제외)
-VAGUE_WORDS = ("多くの", "幅広い", "欠かせません", "必要不可欠", "と考えられます")
-VAGUE_MAX = 2
-CONCLUSION_RE = re.compile(r"結論から(言うと|言えば|いうと|いえば)")
 # D78: 한자 6자 연속 금지의 예외 — 기관·법률·직함 이름 (줄이면 사실이 흐려진다: 最高研究責任者 → 研究部門の責任者)
 NAME_SUFFIX = re.compile(r"(委員会|機構|協会|研究所|大学|省|庁|局|法|条例|責任者|担当者|部長|課長|社長|会長|理事長|長官|大臣|本部|機関|裁判所|銀行)$")
 KANJI_RANGE = {"default": (25, 35), "보안 사고 해설": (25, 38), "보안 대책 가이드": (25, 38)}
-# D100: 같은 말이 한 글에 몰리면 단조롭다 — 글당 이 횟수를 넘으면 경고 (「」 안 인용 제외)
-REPEAT_MAX = {"確かめ": (4, "見る・調べる・聞く・チェックする 등으로 나누거나 문장을 합친다"),
-              "確認し": (4, "見る・調べる・聞く 등으로"),
-              "する必要があります": (3, "섹션당 1번. 나머지는 「〜してください」나 출처를 주어로 「〇〇は〜よう求めています」 (강도는 그대로, 7-4-2)"),
-              "おすすめします": (2, "「〜がおすすめです」「〜と安心です」로 섞는다"),
-              "しましょう": (4, "「〜してください」「〜と安心です」로 섞는다")}
-# D100: 「アプリの版」 — 일본 독자는 「バージョン」 (일상 가타카나를 한자 한 글자로 바꾸지 않는다, 7-1)
-VERSION_KANJI = re.compile(r"(アプリ|ソフト(ウェア)?|ブラウザー?|OS|[A-Za-z][A-Za-z0-9 ・]*)の版|版の番号|版を(確か|調べ|見)")
 # D101: yomiyasu (vendor/yomiyasu, MIT, 판 고정) — 경고로만. 우리 글 틀·다른 점검과 겹치거나 부딪치는 규칙은 뺀다
 YOMI = HERE / "vendor" / "yomiyasu"
 YOMI_SKIP = {"excess_list",        # 글 뼈대(わかること·3行まとめ·순서 목록)가 목록이다 (D47)
@@ -112,16 +65,6 @@ def unquote(s):
     return QUOTE.sub("「」", s)
 
 
-def is_taigen(s):
-    core = re.sub(r"[）」』\)\]]+$", "", s.rstrip("。"))
-    if not s.endswith("。") or not core:
-        return False
-    if core in ("はい", "いいえ"):  # FAQ 답 (D78)
-        return False
-    if core[-1] == "い":
-        return not I_OK.search(core)
-    return core[-1] not in OK_END
-NO_CHAIN = re.compile(r"(?<![こそあどもい])の[^、。「」\s]{1,10}(?<![こそあどもい])の[^、。「」\s]{1,10}(?<![こそあどもい])の")
 KANJI = re.compile(r"[一-鿿々〆]")
 KANA = re.compile(r"[ぁ-ゖァ-ヺー]")
 MEMO_START, MEMO_END = "<!-- auto:start -->", "<!-- auto:end -->"
@@ -278,12 +221,6 @@ def metrics(text, bl):
     return k, kana, (k / (k + kana) * 100 if k + kana else 0)
 
 
-def end_key(p):
-    """같은 어미 판정: 「です」는 2글자, ます·ました·ません 꼴은 3글자 (あります/しています/できます는 다른 어미)"""
-    s = re.sub(r"[）」』\)\]]+$", "", p.rstrip("。"))
-    if re.search(r"(ます|ました|ません)$", s):
-        return s[-4:] if s.endswith("ました") else s[-3:]
-    return s[-2:]
 
 
 def check_meta(f, text, E, W):
@@ -332,13 +269,13 @@ def check_meta(f, text, E, W):
         v = f.get(k, "")
         if v and FRIENDLY_END.search(v):
             E(f"`{k}` 「〜ね/〜よ」 끝맺음")
-        for rx, why in AI_PATTERNS[1:]:   # 번역투·「基本」 (D52, D56) — 메타·excerpt에도
-            if v and rx.search(v):
-                E(f"`{k}` {why}")
-        if k in ("og_description", "excerpt", "meta"):   # D106: 설명 문장 — 제목은 검색 모양을 써도 된다
-            for rx, why in NATURAL:
-                if v and rx.search(unquote(v)):
-                    W(f"`{k}` {why}")
+        for lv, why in (check_ja.check_sentence(v) if v else []):   # 번역문·AI 문투 — 메타·excerpt에도 (D107)
+            if k in ("seo_title", "og_title") and "띄어 쓴 검색 모양" in why:
+                continue   # 제목은 검색 모양을 써도 된다 (D106)
+            (E if lv == "strong" else W)(f"`{k}` {why}")
+        if v and k in ("og_description", "excerpt", "meta"):   # 짧은 소개문 모양: 두 문장·80자·읽점·같은 끝맺음 (D108)
+            for why in check_ja.meta_shape(v, sentence_rules=False):
+                W(f"`{k}` {why}")
     slug = f.get("slug", "")
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+){2,4}", slug):
         E(f"slug 「{slug}」 — 영어 소문자·하이픈 3~5단어")
@@ -429,64 +366,15 @@ def check(a, root):
     for i, s in all_s:
         if FRIENDLY_END.search(s):
             E(f"{i+1}행 「〜ね/〜よ」 끝맺음 — 쓰지 않는다 (voice-hikari.md 7-6): 「{s[-20:]}」")
-        uq = unquote(s)
-        for ph in AI_PHRASES:
-            if ph in uq:
-                E(f"{i+1}행 AI 문투 「{ph}」 (voice-hikari.md 7-5)")
-        for rx, why in AI_PATTERNS:
-            if rx.search(uq):
-                E(f"{i+1}행 {why}")
-        for rx, why in JUDGE:
-            if rx.search(uq):
-                W(f"{i+1}행 {why}: 「{s[:30]}…」")
-        if NO_CHAIN.search(uq):
-            W(f"{i+1}행 「の」 3연속 후보 — 나누거나 바꾼다: 「{NO_CHAIN.search(uq).group(0)}」")
         n = jlen(s)
         if n > 80:
             E(f"{i+1}행 {n}자 — 80자 넘는 문장은 나눈다: 「{s[:20]}…」")
         elif 70 < n <= 80:
             W(f"{i+1}행 {n}자 — 60자 안팎이 기준. 나눌 수 있으면 나눈다: 「{s[:20]}…」 (D78: 71자부터 경고)")
-    joined_uq = unquote(joined)
-    for w in VAGUE_WORDS:
-        c = joined_uq.count(w)
-        if c > VAGUE_MAX:
-            W(f"흐린 말 「{w}」 {c}회 — 글당 {VAGUE_MAX}회까지. 숫자·대상·이유를 구체적으로 쓴다 (7-5, D78)")
-    if len(CONCLUSION_RE.findall(joined_uq)) > 1:
-        E(f"「結論から言うと」 {len(CONCLUSION_RE.findall(joined_uq))}회 — 되풀이하지 않는다. 결론은 그냥 먼저 쓴다 (7-5, D78)")
-    for w, (mx, how) in REPEAT_MAX.items():
-        c = joined_uq.count(w)
-        if c > mx:
-            W(f"「{w}」 {c}회 — 같은 말이 몰림(글당 {mx}회까지 권장). {how} (7-2, D100)")
-    for i, s in all_s:
-        if VERSION_KANJI.search(unquote(s)):
-            W(f"{i+1}행 「版」 — 앱·소프트웨어의 판이면 「バージョン」 (일상 가타카나를 한자로 바꾸지 않는다, 7-1, D100): 「{s[:30]}…」")
-    zehi = joined.count("ぜひ")
-    if zehi > 1:
-        E(f"「ぜひ」 {zehi}회 — 글당 1회까지 (7-5)")
-    for start, ss, is_list in paras:
-        txt = "".join(s for _, s in ss)
-        kd = txt.count("てください") + txt.count("でください")
-        if kd > 2:
-            E(f"{start+1}행 문단 「〜てください」 {kd}회 — 문단당 2회까지 (7-4)")
-        # D100: 한 문단에 같은 긴 이름(가타카나·영문 6자 이상)이 3번 — 두 번째부터는 줄여 부른다 (문단 첫 문장만 이름 그대로)
-        for nm in set(re.findall(r"[A-Za-z][A-Za-z0-9 .・]{5,}[A-Za-z0-9]|[ァ-ヶー・]{6,}", unquote(txt))):
-            if unquote(txt).count(nm) >= 3:
-                W(f"{start+1}행 문단에 「{nm.strip()}」 {unquote(txt).count(nm)}회 — 두 번째부터는 「アプリ」「この機能」처럼 줄여 부른다 (7-5-2, D100)")
-        if txt.count("することで") > 1:
-            W(f"{start+1}행 문단 「〜することで」 {txt.count('することで')}회 — 문단당 1회까지 (7-5)")
-        if is_list:
-            continue
-        ends = [end_key(s) for _, s in ss if s.endswith("。")]
-        for j in range(len(ends) - 2):
-            if ends[j] == ends[j + 1] == ends[j + 2]:
-                E(f"{ss[j][0]+1}행부터 같은 어미 「〜{ends[j]}。」 3연속 (rules/blog-polish.md)")
-                break
-        # D78: 짧은 문장을 일부러 만들지 않는다 — 긴 문장(40자 넘음)만 이어질 때만 경고
-        if len(ss) >= 3 and not any(jlen(s) <= 40 for _, s in ss):
-            W(f"{start+1}행 문단의 문장이 모두 40자를 넘음 — 하나를 나눈다 (채우기 문장을 더하지 않는다, 7-3)")
-        for i, s in ss:
-            if is_taigen(s):
-                W(f"{i+1}행 体言止め 후보 「…{s[-12:]}」 (7-3)")
+    # 3·4·5. 자연스러운 일본어 — natural-ja 스킬(.claude/skills/natural-ja/check_ja.py)이 본다 (D107)
+    #   번역문·경고문·잇기·처음 듣는 말·AI 문투·같은 말 몰림·문단 리듬. 「strong」은 오류, 나머지는 경고
+    for ln, lv, msg in check_ja.check_text(copy, local=Path(root) / "natural-ja.local.md"):
+        (E if lv == "strong" else W)(f"{str(ln) + '행 ' if ln else ''}{msg}")
     lead = next((ss for _, ss, lst in paras if not lst), [])
     if lead and re.search(r"(について|を)(解説|ご紹介)", lead[0][1]):
         E("리드를 「〜について解説します / をご紹介します」로 시작하지 않는다 (7-5)")

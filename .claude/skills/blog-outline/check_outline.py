@@ -37,6 +37,12 @@ import sys
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "natural-ja"))
+try:
+    import check_ja  # noqa: E402  (D107·D108 짧은 소개문 모양)
+except ImportError:
+    check_ja = None
+
 FRONT = ["slug", "brief", "research", "route", "kind", "type", "trial", "skeleton", "length", "main_keyword",
          "sub_keywords", "event_keywords", "cta_main", "cta_sub", "rep_comment", "created_at"]
 SECTIONS = ["제목", "메타 설명", "slug", "검색 의도", "겹침 구분", "훅", "도입부", "목차", "차별 포인트 배치", "FAQ",
@@ -272,6 +278,17 @@ def main():
         E("메타 설명에 메인 키워드 없음")
     if norm(meta) in other_descs:
         E("메타 설명이 다른 기존 글의 메타와 같음 (글마다 고유)")
+    if check_ja:   # D108: 메타 = 두 문장(핵심 하나 + 같은 꼴 나열), 문장 80자·읽점 3개, 띄어 쓴 검색 모양·문서 이름 금지
+        for why in check_ja.meta_shape(meta):
+            W(f"메타 설명: {why}")
+        if re.search(r"(ヘルプセンター|ヘルプページ|発表記事|公式ブログ)を?もとに", meta):
+            W("메타 설명에 문서 이름(「〜ヘルプセンターをもとに」) — 소개문에는 넣지 않는다 (D108)")
+        subs_q = [s for s in f.get("sub_keywords", "").split("/") if "とは" in s]
+        if subs_q and not re.search(r"とは、[^。]*(のこと|です)", meta.split("。")[0]):
+            W("서브 키워드에 「〜とは」 — 메타 첫 문장을 정의 문장(「〇〇とは、〜のことです」)으로 (D108)")
+        evs = [e for e in f.get("event_keywords", "").split("/") if e.strip() and e.strip() != "-"]
+        if evs and not any(has_kw(meta, e) for e in evs):
+            W(f"메타 설명에 사건 검색어 「{evs[0].strip()}」가 없음 (D108)")
 
     # slug
     sl = f["slug"]

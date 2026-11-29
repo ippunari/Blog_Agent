@@ -56,7 +56,7 @@ S_RE = re.compile(r"S\d+")
 ZEN_DIGIT = re.compile(r"[０-９]")
 # 글 뼈대·부품 분량 (rules/voice-hikari.md 2장, D47): 이름 → (속보 범위, 일반 범위). None = 그 경로엔 없음
 PARTS = {"리드": ((100, 200), (100, 200)), "3行まとめ": ((100, 150), (100, 150)), "こんな方に": (None, (60, 100)),
-         "この記事でわかること": ((50, 80), (60, 100)), "ヒカリちゃんの案内": ((50, 100), (100, 200)),
+         "この記事でわかること": ((50, 80), (60, 100)), "ヒカリちゃんの案内": ((30, 80), (30, 100)),  # D108: 인사 + 읽는 길 한 문장
          "ヒカリちゃんのまとめ": ((20, 50), (30, 60)), "cta": ((40, 80), (40, 80)), "cta_sub": ((15, 60), (15, 60))}
 DRAFT_RATIO = 0.9
 # 전문어로 세지 않는 말: 심각도 이름(공식 표기 그대로 쓴다)·표기 규칙의 시간대 (D59)
@@ -96,6 +96,10 @@ def block_after(lines, i):
     while j < len(lines) and lines[j].strip() and not lines[j].startswith(("## ", "<!--")):
         blk.append(lines[j]); j += 1
     return blk
+
+
+def unquote_q(s):
+    return re.sub(r"「[^「」]*」|『[^『』]*』", "", s)
 
 
 def strip_tags(s):
@@ -293,8 +297,34 @@ def main():
             continue
         rg = PARTS[key][ri]
         n_b = blen(b["lines"])
+        if key == "3行まとめ":   # D108: 결론 수만큼 2~3줄 — 줄 수에 맞춘 분량
+            n_items = sum(1 for x in b["lines"] if re.match(r"^\s*(-|\d+\.)\s", x))
+            rg = (60, 110) if n_items == 2 else rg
         if not rg[0] <= n_b <= rg[1]:
             W(f"「{b['label'] or key}」 {n_b}자 (목표 {rg[0]}~{rg[1]})")
+    # D108: 글 머리 상자의 모양 — 3行まとめ 2~3줄·정의 없음 / こんな方に·わかること 줄마다 명사 끝 / 案内 한 문장
+    for b in boxes:
+        items = [plain(x) for x in b["lines"] if re.match(r"^\s*(-|\d+\.)\s", x)]
+        if b["label"].startswith("3行まとめ"):
+            if items and not 2 <= len(items) <= 3:
+                W(f"3行まとめ {len(items)}줄 — 결론 수만큼 2~3줄 (D108)")
+            for x in items:
+                if re.search(r"とは|のことです|という機能", x):
+                    W(f"3行まとめ 「{x[:20]}…」에 정의 — 정의는 리드가 맡고, 3行まとめ는 결론만 (D108)")
+        elif b["label"].startswith("こんな方に"):
+            for x in items:
+                if not re.search(r"方[。]?$", x):
+                    W(f"こんな方に 「{x[:20]}…」 — 줄마다 「〜方」로 끝낸다 (D108)")
+        elif b["label"].startswith("この記事でわかること"):
+            for x in items:
+                if re.search(r"(か|？|\?)$|とは何か", x):
+                    W(f"この記事でわかること 「{x[:20]}…」 — 질문 꼴 대신 명사로 끝낸다(「〜の基本」「〜手順」) (D108)")
+        elif b["type"] == "guide":
+            ss_g = [s for x in b["lines"] for s in sentences(plain(x)) if not re.match(r"^(こんにちは|こんばんは)", s)]
+            if len(ss_g) > 1:
+                W(f"ヒカリちゃんの案内 {len(ss_g)}문장 — 인사 + 읽는 길 한 문장(위 상자와 같은 말을 되풀이하지 않는다) (D108)")
+            if any("章" in s for s in ss_g):
+                W("ヒカリちゃんの案内에 「章」 — 블로그 섹션은 실제 이름(「〜とは？」)이나 내용으로 부른다 (D108)")
     for h, i, end in sec_ranges:
         if h.startswith(NO_ANSWER_H2) or h in pending_h2:   # 실습 자리 표시 섹션은 직답 없음 (D79)
             continue
@@ -306,6 +336,16 @@ def main():
             w = width(ans)
             if not 40 <= w <= 80:
                 W(f"H2 「{h}」 직답 전각 {w:g}자 (40~80)")
+            # D108: 직답 = 한 줄 요약, 목록 = 세부 — 직답이 목록 항목과 거의 같은 말이면 되풀이
+            def bg(x):
+                x = re.sub(r"[\s、。「」（）・]", "", unquote_q(x))
+                return {x[k:k + 2] for k in range(len(x) - 1)}
+            a_bg = bg(ans)
+            items = [plain(l) for l in lines[i + 1:end] if re.match(r"^\s*\d+\.\s", l)]
+            if a_bg and items:
+                joined_items = set().union(*(bg(x) for x in items))
+                if len(a_bg & joined_items) / len(a_bg) >= 0.6:
+                    W(f"H2 「{h}」 직답이 아래 순서 목록과 거의 같은 말 — 직답은 한 줄 요약, 목록은 세부, 사이는 조건 + 다리(「手順は次のNつです」) (D108)")
 
     # --- 표시
     used = []
@@ -403,6 +443,8 @@ def main():
                 E(f"첫 문단 200자 안에 사건 검색어 「{ek}」가 없음 (속보)")
     # --- 리드 = 글 전체 요약 (D104 — D53의 「훅 S번호가 리드 앞 2문장」 오류를 바꿈)
     lead_sents = [x.strip() for x in re.findall(r"[^。]*。(?:\s*\[S\d+\])*", lead) if x.strip()]
+    if re.search(r"この記事では[^。]*(説明|解説|紹介|まとめ)(します|しました|ます)", lead_p):
+        W("리드에 「この記事では〜を説明します」 — 목차 문장 대신 결론(하는 법·조심할 것)을 바로 쓴다. 목차는 「この記事でわかること」가 맡는다 (D108)")
     if lead_p and len(lead_sents) < 2:
         W("리드가 한 문장뿐 — 리드는 글 전체를 한 문단으로 요약한다 (무엇인지 → 무엇이 바뀌었나 → 이 글이 알려 주는 것, D104)")
 
@@ -789,6 +831,8 @@ def main():
         srcnames = " ".join(r[3] for r in facts.values() if len(r) > 3)
         # D98: 노트 사실·원문 문장에 나온 말은 그 글의 정해진 이름 — 상한에 세지 않는다 (바꿔 말하지 않게)
         notewords = " ".join(" ".join(r[1:3]) for r in facts.values() if len(r) > 2)
+        # D108: 사실 칸이 한국어 뜻이 된 새 노트 — 일본어 이름은 「일본어 화면 이름」·「용어 맞추기」 절에서
+        notewords += " " + " ".join(" ".join(sections(note).get(k, [])) for k in ("일본어 화면 이름", "용어 맞추기"))
         prose = "\n".join(l for i, l in body_lines if not l.startswith((":::", "#")) and
                           not any(b["type"] == "cta" and b["start"] < i <= b["start"] + len(b["lines"]) for b in boxes))
         txt2 = re.sub(r"\]\(https?://[^)]+\)", "]", strip_tags(prose))

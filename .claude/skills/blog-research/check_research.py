@@ -88,6 +88,12 @@ def main():
             warns.append("「## 원문 정리」가 비었거나 짧음 — 출처마다 `### 출처 이름` + 5~10줄 (D104)")
     if not any(h.startswith("영상 후보") for h in heads):
         warns.append("절 「## 영상 후보」 없음 — 1차 출처가 실은 영상·발행처 공식 채널 영상(URL·채널·제목·섹션), 없으면 「없음」 (D105)")
+    for name, why in (("일본어 화면 이름", "공식 일본어 UI 표기만(문장 ✕), 못 찾으면 「없음 → 이미지 후보」"),
+                      ("용어 맞추기", "같은 대상의 다른 이름 → glossary 표기 하나")):
+        if not any(h.startswith(name) for h in heads):
+            warns.append(f"절 「## {name}」 없음 — {why} (D108)")
+    if re.search(r"^\|\s*ID\s*\|\s*사실\(일본어\)", text, re.M):
+        warns.append("핵심 사실표 칸이 「사실(일본어)」 — 새 노트는 「사실(한국어 뜻)」 (D108: 일본어 번역문을 두면 초안이 이어 붙인다)")
     if not any(h.startswith("이미지 후보") for h in heads):
         warns.append("절 「## 이미지 후보」 없음 — 1차 출처의 화면·도해 후보(URL·페이지·내용·S번호·이용 조건), 없으면 「없음」 (D103)")
 
