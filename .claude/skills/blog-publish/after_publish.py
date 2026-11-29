@@ -6,7 +6,7 @@
    200 / 제목 / SOURCES / 남은 초안 표시·실습 자리 표시(D79) 없음 / FAQPage 구조화 데이터가 정확히 1개 / og:image
 3. 역링크: check_outline.py --verify-links 로 넣을 곳을 다시 확인 → publish/<slug>/backlinks.md (사람이 붙일 HTML 조각)
 4. 카드에 published_at·url, status: 발행 완료
-5. 카드·research·outlines·drafts·factcheck·publish/<slug> 를 각 폴더 done/YYYY-MM/ 로 옮긴다 (D40·D44)
+5. 카드·research·outlines·drafts·factcheck·publish/<slug>·research/sources/<slug> 를 각 폴더 done/YYYY-MM/ 로 옮긴다 (D40·D44·D104)
 점검 오류가 있으면 2에서 멈춘다 (옮기지 않음). 역링크 위치 오류는 backlinks.md에 적고 사람에게 묻는다
 
 사용법:
@@ -176,7 +176,8 @@ def main():
     month = when.strftime("%Y-%m")
     moved = []
     for folder, name in (("briefs", f"{slug}.md"), ("research", f"{slug}.md"), ("outlines", f"{slug}.md"),
-                         ("drafts", f"{slug}.md"), ("factcheck", f"{slug}.md"), ("publish", slug)):
+                         ("drafts", f"{slug}.md"), ("factcheck", f"{slug}.md"), ("publish", slug),
+                         ("research/sources", slug)):   # D104 원문 사본 폴더
         src = root / folder / name
         if src.exists():
             dst = root / folder / "done" / month
