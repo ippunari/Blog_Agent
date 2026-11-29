@@ -122,7 +122,7 @@ python3 -I $A <slug> <URL>                                # 공개됨
 python3 -I $A <slug> <URL> --scheduled "YYYY-MM-DD HH:MM"  # 예약
 python3 -I $A <slug> --verify-live                        # 예약 글이 공개된 뒤
 ```
-- URL·slug 확인 → 공개 글 점검(제목·SOURCES·남은 표시·**실습 자리 표시 `[실습 필요]`·「◆ 실습 필요」(D79)**·FAQPage 1개·og:image) → 역링크 넣을 곳 다시 확인(`--verify-links`) → `backlinks.md` → 카드 `published_at`·`url`·`status: 발행 완료` → 카드·노트·설계·초안·보고서·publish 폴더를 `done/YYYY-MM/`로
+- URL·slug 확인 → 공개 글 점검(제목·SOURCES·남은 표시·**실습 자리 표시 `[실습 필요]`·「◆ 실습 필요」(D79)**·FAQPage 1개·og:image) → 역링크 넣을 곳 다시 확인(`--verify-links`) → `backlinks.md` → 카드 `published_at`·`url`·`status: 발행 완료` → **큰 그림 지우기**(`hero_cand_*.png`·`hero_site_preview.png`, D112 — webp는 남김) → 카드·노트·설계·초안·보고서·publish 폴더를 `done/YYYY-MM/`로
 - 점검 오류면 아무것도 옮기지 않는다 → 사람에게 무엇을 Ghost에서 고칠지 알린다
 - 보고: 점검 결과 / **역링크 붙이기**(`publish/done/YYYY-MM/<slug>/backlinks.md` — 사람이 기존 글 카드에 붙인다, 위치 문제는 묻는다) / Search Console 색인 요청(연결 뒤, 지금은 남은 일)
 - **점검이 통과하면 이어서 바로 blog-distribute를 실행한다** (SNS 문안 → ◆ 확인 → 「올려」, D66). 예약 글은 `--verify-live` 통과 뒤

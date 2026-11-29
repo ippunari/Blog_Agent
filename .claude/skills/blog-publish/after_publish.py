@@ -173,6 +173,11 @@ def main():
 
     set_front(card_p, {"status": "발행 완료", "published_at": when.strftime("%Y-%m-%dT%H:%M+09:00") + (" (예약)" if a.scheduled else ""),
                        "url": a.url.rstrip("/")})
+    # D112: 발행 뒤에는 쓰지 않는 큰 그림(대표 이미지 후보·사이트 미리보기 PNG)을 지운다 — 글 1편 용량의 9할.
+    # 최종 <slug>_hero.webp·HTML·sns.md·기록은 남긴다 (Ghost에도 이미지가 있다)
+    freed = prune_heavy(pub)
+    if freed:
+        print("지움(D112):", ", ".join(f"{n} {s / 1e6:.1f}MB" for n, s in freed))
     month = when.strftime("%Y-%m")
     moved = []
     for folder, name in (("briefs", f"{slug}.md"), ("research", f"{slug}.md"), ("outlines", f"{slug}.md"),
@@ -188,6 +193,19 @@ def main():
     print("남은 일: 역링크 붙이기(backlinks.md) / Search Console 색인 요청 (연결 뒤)")
     print(f"다음: 예약 글 — 공개된 뒤 --verify-live 통과하면 blog-distribute {slug}" if a.scheduled
           else f"다음: 바로 blog-distribute {slug} — SNS 문안 (D66)")
+
+
+HEAVY = ("hero_cand_*.png", "hero_site_preview.png")   # D112: 고르기·미리보기용 — 발행 뒤 쓰지 않음
+
+
+def prune_heavy(pub):
+    """발행 폴더에서 HEAVY 파일을 지우고 (이름, 크기) 목록을 돌려준다"""
+    out = []
+    for pat in HEAVY:
+        for f in sorted(Path(pub).glob(pat)):
+            out.append((f.name, f.stat().st_size))
+            f.unlink()
+    return out
 
 
 if __name__ == "__main__":
